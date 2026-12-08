@@ -24,6 +24,7 @@ export const navPermissions: Record<string, string[]> = {
     '/perpetrators': ['manage perpetrators'],
     '/referrals': ['create referrals', 'accept referrals', 'complete referrals'],
     '/partners': ['manage partners'],
+    '/users': ['view users', 'manage users'],
     '/settings/locations': ['manage lookups'],
     '/settings/lookups': ['manage lookups'],
     '/settings/organization-types': ['manage lookups'],

@@ -28,6 +28,7 @@ use App\Http\Controllers\Settings\UrgencyOptionController;
 use App\Http\Controllers\Settings\VillageController;
 use App\Http\Controllers\Settings\WardController;
 use App\Http\Controllers\SurvivorController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -58,6 +59,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         'survivors' => SurvivorController::class,
         'gbv-cases' => GbvCaseController::class,
         'referrals' => ReferralController::class,
+        'users' => UserController::class,
     ]);
 
     Route::prefix('partners')->name('partners.')->group(function () {

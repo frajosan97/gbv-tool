@@ -5,6 +5,7 @@ import {
     Scale,
     Share2,
     UserCheck,
+    UserCog,
     Settings,
     MapPin,
     Building2,
@@ -189,6 +190,7 @@ export function AppSidebar() {
         { title: "GBV Cases", href: "/gbv-cases", icon: Scale },
         { title: "Referrals", href: "/referrals", icon: Share2 },
         { title: "Partners", href: "/partners", icon: UserCheck },
+        { title: "Users", href: "/users", icon: UserCog },
         ...(canSeeSettings && settingsChildren.length > 0
             ? [
                   {

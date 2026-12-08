@@ -6,3 +6,4 @@ export type * from "./data-table";
 export type * from "./partner";
 export type * from "./survivor";
 export type * from "./gbv-cases";
+export type * from "./user";
