@@ -7,7 +7,6 @@ use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\County;
-use App\Models\Partner;
 use App\Models\SubCounty;
 use App\Models\User;
 use App\Services\UserService;
@@ -35,12 +34,12 @@ class UserController extends Controller
             'filters' => $filters->toArray(),
             'lookups' => [
                 'counties' => County::orderBy('name')->get(['id', 'name']),
-                'partners' => Partner::orderBy('name')->get(['id', 'name']),
+                'partners' => $this->users->partnerLookups(),
                 'roles' => $this->users->assignableRoles($actor),
             ],
             'can' => [
                 'create' => $actor->can('create', User::class),
-                'manage' => $actor->can('create', User::class), // edit/delete/restore gate
+                'manage' => $actor->can('create', User::class),
             ],
         ]);
     }
@@ -55,7 +54,7 @@ class UserController extends Controller
             'lookups' => [
                 'counties' => County::orderBy('name')->get(['id', 'name']),
                 'subCounties' => SubCounty::orderBy('name')->get(['id', 'name', 'county_id']),
-                'partners' => Partner::orderBy('name')->get(['id', 'name']),
+                'partners' => $this->users->partnerLookups(),
                 'roles' => $this->users->assignableRoles($actor),
             ],
             'can' => [
@@ -102,7 +101,7 @@ class UserController extends Controller
             'lookups' => [
                 'counties' => County::orderBy('name')->get(['id', 'name']),
                 'subCounties' => SubCounty::orderBy('name')->get(['id', 'name', 'county_id']),
-                'partners' => Partner::orderBy('name')->get(['id', 'name']),
+                'partners' => $this->users->partnerLookups(),
                 'roles' => $this->users->assignableRoles($actor),
             ],
             'can' => [
@@ -145,7 +144,6 @@ class UserController extends Controller
     {
         $this->authorize('update', $user);
 
-        // Block self-deactivation to avoid lockout
         if ($request->user()->id === $user->id) {
             return back()->with('error', 'You cannot deactivate your own account.');
         }

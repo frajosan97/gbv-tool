@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Data\UserFilters;
+use App\Models\Partner;
 use App\Models\User;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +25,33 @@ class UserService
     ];
 
     /**
+     * Single source of eager-loaded relations for User.
+     * Every screen (index, show, edit) uses this exact list, so
+     * adding a relation only requires touching one place.
+     *
+     * @var array<int, string>
+     */
+    public const EAGER_LOAD = [
+        'county:id,name',
+        'subCounty:id,name',
+        'ward:id,name',
+        'village:id,name',
+        'partner:id,organization_name',
+        'roles:id,name',
+    ];
+
+    /**
+     * Roles that only a Super Admin may hand out. Partners and
+     * other non-super admins cannot mint platform-level admins.
+     *
+     * @var array<int, string>
+     */
+    private const PROTECTED_ROLES = [
+        'Super Admin',
+        'Admin',
+    ];
+
+    /**
      * Paginate users visible to the given actor.
      */
     public function paginate(UserFilters $filters, User $actor): LengthAwarePaginator
@@ -37,24 +66,38 @@ class UserService
      */
     public function findForShow(User $user): User
     {
-        return $user->load([
-            'county:id,name',
-            'subCounty:id,name',
-            'ward:id,name',
-            'village:id,name',
-            'partner:id,name',
-            'roles:id,name',
-        ]);
+        return $user->load(self::EAGER_LOAD);
     }
 
     /**
-     * Create a new user inside a transaction and sync roles.
+     * Partner lookup used by UserController (index/create/edit).
+     * Kept here so the `organization_name` → `name` alias lives
+     * next to EAGER_LOAD — both are the only places it's normalised.
+     *
+     * @return \Illuminate\Support\Collection<int, array{id: int, name: string}>
+     */
+    public function partnerLookups()
+    {
+        return Partner::orderBy('organization_name')
+            ->get(['id', 'organization_name'])
+            ->map(fn($p) => [
+                'id' => $p->id,
+                'name' => $p->organization_name,
+            ])
+            ->values();
+    }
+
+    /**
+     * Create a new user inside a transaction, sync roles, then
+     * dispatch Laravel's standard `Registered` event so every
+     * listener (email verification, welcome mail, audit log…)
+     * runs once the account is committed.
      *
      * @param array<string, mixed> $data
      */
     public function create(array $data, User $actor): User
     {
-        return DB::transaction(function () use ($data, $actor) {
+        $user = DB::transaction(function () use ($data) {
             $roles = $this->extractRoles($data);
 
             $user = User::create([
@@ -76,6 +119,11 @@ class UserService
 
             return $user;
         });
+
+        // Fired AFTER commit: listeners see the persisted user + roles.
+        event(new Registered($user));
+
+        return $user;
     }
 
     /**
@@ -113,33 +161,21 @@ class UserService
         });
     }
 
-    /**
-     * Soft-delete a user.
-     */
     public function delete(User $user): void
     {
         $user->delete();
     }
 
-    /**
-     * Restore a soft-deleted user.
-     */
     public function restore(User $user): void
     {
         $user->restore();
     }
 
-    /**
-     * Force delete (removes avatar via model boot hook).
-     */
     public function forceDelete(User $user): void
     {
         $user->forceDelete();
     }
 
-    /**
-     * Toggle a user's active flag.
-     */
     public function toggleActive(User $user): User
     {
         $user->update(['is_active' => !$user->is_active]);
@@ -148,7 +184,11 @@ class UserService
     }
 
     /**
-     * Roles available for assignment (excludes super-admin unless actor is one).
+     * Roles the actor is allowed to assign.
+     *
+     * - Super Admin: everything.
+     * - Everyone else: everything except PROTECTED_ROLES
+     *   (so partners cannot mint Admins or Super Admins).
      *
      * @return \Illuminate\Support\Collection<int, string>
      */
@@ -157,7 +197,9 @@ class UserService
         $roles = Role::query()->orderBy('name')->pluck('name');
 
         if (!$actor->isSuperAdmin()) {
-            $roles = $roles->reject(fn($name) => $name === 'Super Admin')->values();
+            $roles = $roles
+                ->reject(fn(string $name) => in_array($name, self::PROTECTED_ROLES, true))
+                ->values();
         }
 
         return $roles;
@@ -165,17 +207,14 @@ class UserService
 
     /**
      * Base query with scope + filters applied.
+     *
+     * Scope rule: a non–Super Admin only sees users that belong
+     * to their own partner. We key off `partner_id`, not the
+     * `Partner Admin` role (which doesn't exist in the seeder).
      */
     protected function baseQuery(UserFilters $filters, User $actor): Builder
     {
-        $query = User::query()->with([
-            'county:id,name',
-            'subCounty:id,name',
-            'ward:id,name',
-            'village:id,name',
-            'partner:id,name',
-            'roles:id,name',
-        ]);
+        $query = User::query()->with(self::EAGER_LOAD);
 
         // Trashed filter
         if ($filters->trashed === 'with') {
@@ -184,9 +223,14 @@ class UserService
             $query->onlyTrashed();
         }
 
-        // Partner admins only see users inside their own partner
-        if ($actor->isPartnerAdmin() && $actor->partner_id) {
-            $query->where('partner_id', $actor->partner_id);
+        // Partner scoping
+        if (!$actor->isSuperAdmin()) {
+            if ($actor->partner_id === null) {
+                // Non-super-admin without a partner: nothing to see.
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where('partner_id', $actor->partner_id);
+            }
         }
 
         // Search
@@ -214,7 +258,7 @@ class UserService
             $query->where('village_id', $filters->villageId);
         }
 
-        // Partner
+        // Partner filter (only meaningful for Super Admin; harmless otherwise)
         if ($filters->partnerId !== '') {
             $query->where('partner_id', $filters->partnerId);
         }
@@ -229,7 +273,6 @@ class UserService
             $query->where('is_active', (bool) $filters->isActive);
         }
 
-        // Sort
         $query->orderBy($filters->sort, $filters->dir);
 
         return $query;

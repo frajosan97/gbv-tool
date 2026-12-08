@@ -38,8 +38,9 @@ class UserResource extends JsonResource
             'village' => $this->whenLoaded('village', fn() => $this->village
                 ? ['id' => $this->village->id, 'name' => $this->village->name]
                 : null),
+
             'partner' => $this->whenLoaded('partner', fn() => $this->partner
-                ? ['id' => $this->partner->id, 'name' => $this->partner->name]
+                ? ['id' => $this->partner->id, 'name' => $this->partner->organization_name]
                 : null),
 
             'roles' => $this->whenLoaded('roles', fn() => $this->roles

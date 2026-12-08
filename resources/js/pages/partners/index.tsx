@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/select";
 import { DataTable } from "@/components/data-table";
 import { PageHeader } from "@/components/page-header";
+import { RejectPartnerDialog } from "@/components/modals/reject-partner-dialog";
 
 import { index as partners } from "@/routes/partners";
 
@@ -101,13 +102,6 @@ function StatusBadge({ status }: { status: string | null }) {
     );
 }
 
-// ---------- Verify/Reject dialog target ----------
-
-type VerifyTarget = {
-    partner: Partner;
-    action: "verify" | "reject";
-};
-
 // ---------- Page ----------
 
 export default function PartnersIndex({
@@ -120,8 +114,10 @@ export default function PartnersIndex({
     const [deleteTarget, setDeleteTarget] = useState<Partner | null>(null);
     const [deleting, setDeleting] = useState(false);
 
-    const [verifyTarget, setVerifyTarget] = useState<VerifyTarget | null>(null);
+    const [verifyTarget, setVerifyTarget] = useState<Partner | null>(null);
     const [verifying, setVerifying] = useState(false);
+
+    const [rejectTarget, setRejectTarget] = useState<Partner | null>(null);
 
     const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -163,21 +159,18 @@ export default function PartnersIndex({
         setDeleteTarget(null);
     }, [deleting]);
 
-    // ---------- Verify / Reject ----------
+    // ---------- Verify ----------
 
-    const requestVerify = useCallback(
-        (p: Partner, action: "verify" | "reject") => {
-            setVerifyTarget({ partner: p, action });
-        },
-        [],
-    );
+    const requestVerify = useCallback((p: Partner) => {
+        setVerifyTarget(p);
+    }, []);
 
     const confirmVerify = useCallback(() => {
         if (!verifyTarget) return;
         setVerifying(true);
         router.post(
-            `/partners/${verifyTarget.partner.id}/verify`,
-            { action: verifyTarget.action },
+            `/partners/${verifyTarget.id}/verify`,
+            { action: "verify" },
             {
                 preserveScroll: true,
                 preserveState: true,
@@ -193,6 +186,12 @@ export default function PartnersIndex({
         if (verifying) return;
         setVerifyTarget(null);
     }, [verifying]);
+
+    // ---------- Reject ----------
+
+    const requestReject = useCallback((p: Partner) => {
+        setRejectTarget(p);
+    }, []);
 
     // ---------- Refresh ----------
 
@@ -222,16 +221,12 @@ export default function PartnersIndex({
         [filters],
     );
 
-    // Excel → download in the current tab. Guarded so an empty list
-    // can't trigger a pointless export even if the button is somehow
-    // reachable.
     const downloadExcel = useCallback(() => {
         if (isEmpty) return;
         const qs = exportQuery();
         window.location.href = `/partners/export/excel${qs ? `?${qs}` : ""}`;
     }, [exportQuery, isEmpty]);
 
-    // PDF → open inline in a new tab. Same guard.
     const openPdf = useCallback(() => {
         if (isEmpty) return;
         const qs = exportQuery();
@@ -397,7 +392,7 @@ export default function PartnersIndex({
     const rowActions = useCallback(
         (p: Partner) => {
             const busy =
-                (verifying && verifyTarget?.partner.id === p.id) ||
+                (verifying && verifyTarget?.id === p.id) ||
                 (deleting && deleteTarget?.id === p.id);
 
             return (
@@ -420,7 +415,7 @@ export default function PartnersIndex({
                         title="Verify partner"
                         aria-label={`Verify ${p.organization_name}`}
                         disabled={busy || p.is_verified}
-                        onClick={() => requestVerify(p, "verify")}
+                        onClick={() => requestVerify(p)}
                         className="text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-30 dark:hover:bg-emerald-900/20"
                     >
                         <ShieldCheck className="h-4 w-4" />
@@ -432,7 +427,7 @@ export default function PartnersIndex({
                         title="Reject partner"
                         aria-label={`Reject ${p.organization_name}`}
                         disabled={busy || p.status === "rejected"}
-                        onClick={() => requestVerify(p, "reject")}
+                        onClick={() => requestReject(p)}
                         className="text-amber-600 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-30 dark:hover:bg-amber-900/20"
                     >
                         <ShieldOff className="h-4 w-4" />
@@ -458,6 +453,7 @@ export default function PartnersIndex({
             deleting,
             deleteTarget,
             requestVerify,
+            requestReject,
             requestDelete,
         ],
     );
@@ -538,7 +534,7 @@ export default function PartnersIndex({
                 />
             </div>
 
-            {/* ---------- Verify / Reject confirmation ---------- */}
+            {/* ---------- Verify confirmation ---------- */}
             <AlertDialog
                 open={verifyTarget !== null}
                 onOpenChange={(open) => {
@@ -547,39 +543,17 @@ export default function PartnersIndex({
             >
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {verifyTarget?.action === "verify"
-                                ? "Verify partner?"
-                                : "Reject partner?"}
-                        </AlertDialogTitle>
+                        <AlertDialogTitle>Verify partner?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            {verifyTarget?.action === "verify" ? (
-                                <>
-                                    This will mark{" "}
-                                    <span className="font-medium text-foreground">
-                                        {
-                                            verifyTarget?.partner
-                                                .organization_name
-                                        }
-                                    </span>{" "}
-                                    as verified and set their status to{" "}
-                                    <span className="font-medium text-foreground">
-                                        Approved
-                                    </span>
-                                    .
-                                </>
-                            ) : (
-                                <>
-                                    This will mark{" "}
-                                    <span className="font-medium text-foreground">
-                                        {
-                                            verifyTarget?.partner
-                                                .organization_name
-                                        }
-                                    </span>{" "}
-                                    as rejected and remove any verification.
-                                </>
-                            )}
+                            This will mark{" "}
+                            <span className="font-medium text-foreground">
+                                {verifyTarget?.organization_name}
+                            </span>{" "}
+                            as verified and set their status to{" "}
+                            <span className="font-medium text-foreground">
+                                Approved
+                            </span>
+                            . The partner will be notified by email.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -595,21 +569,21 @@ export default function PartnersIndex({
                                 e.preventDefault();
                                 confirmVerify();
                             }}
-                            className={
-                                verifyTarget?.action === "verify"
-                                    ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                                    : "bg-amber-600 text-white hover:bg-amber-700"
-                            }
+                            className="bg-emerald-600 text-white hover:bg-emerald-700"
                         >
-                            {verifying
-                                ? "Working…"
-                                : verifyTarget?.action === "verify"
-                                  ? "Verify"
-                                  : "Reject"}
+                            {verifying ? "Working…" : "Verify"}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            {/* ---------- Reject with reason ---------- */}
+            <RejectPartnerDialog
+                partner={rejectTarget}
+                onOpenChange={(open) => {
+                    if (!open) setRejectTarget(null);
+                }}
+            />
 
             {/* ---------- Delete confirmation ---------- */}
             <AlertDialog

@@ -3,6 +3,10 @@
 namespace App\Services;
 
 use App\Data\PartnerFilters;
+use App\Events\PartnerDeleted;
+use App\Events\PartnerRegistered;
+use App\Events\PartnerRejected;
+use App\Events\PartnerVerified;
 use App\Http\Resources\PartnerResource;
 use App\Models\Partner;
 use App\Models\User;
@@ -110,19 +114,46 @@ class PartnerService
     //  MUTATIONS
     // ------------------------------------------------------------------
 
+    /**
+     * Persist a newly registered partner and announce it.
+     *
+     * Dispatch happens AFTER the model is saved so listeners
+     * receive a hydrated Partner with an ID.
+     */
+    public function register(array $attributes): Partner
+    {
+        $partner = Partner::create($attributes);
+
+        PartnerRegistered::dispatch($partner);
+
+        return $partner;
+    }
+
     public function delete(Partner $partner): void
     {
+        // Dispatch BEFORE delete so queued listeners (SerializesModels)
+        // still have a fully-loaded model to read email/name from.
+        PartnerDeleted::dispatch($partner);
+
         $partner->delete();
     }
 
-    public function verifyOrReject(Partner $partner, string $action): string
+    public function verifyOrReject(Partner $partner, string $action, ?string $reason = null): string
     {
         if ($action === 'verify') {
+            $wasVerified = $partner->verified_at !== null
+                && $partner->status === 'approved';
+
             $partner->forceFill([
                 'verified_at' => now(),
                 'status' => 'approved',
                 'verification_token' => null,
             ])->save();
+
+            // Idempotency guard: don't re-notify an already-approved partner.
+            if (!$wasVerified) {
+                PartnerVerified::dispatch($partner);
+            }
 
             return "{$partner->organization_name} has been verified and approved.";
         }
@@ -131,6 +162,8 @@ class PartnerService
             'verified_at' => null,
             'status' => 'rejected',
         ])->save();
+
+        PartnerRejected::dispatch($partner, $reason);
 
         return "{$partner->organization_name} has been rejected.";
     }

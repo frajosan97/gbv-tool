@@ -5,10 +5,8 @@ import {
     Info,
     KeyRound,
     MapPin,
-    Save,
     ShieldCheck,
     UserRound,
-    X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -28,6 +26,8 @@ import { Card, CardContent } from "@/components/ui/card";
 
 import { cn } from "@/lib/utils";
 
+import { FormFooter } from "@/components/form-footer";
+
 import type { Lookup, LookupWithParent, UserFormData, UserRow } from "@/types";
 
 export interface UserLookups {
@@ -41,7 +41,6 @@ export interface UserFormProps {
     user?: UserRow;
     mode: "create" | "edit";
     submitUrl: string;
-    cancelUrl: string;
     lookups: UserLookups;
 }
 
@@ -323,18 +322,16 @@ function TabNav({
     );
 }
 
-export function UserForm({
-    user,
-    mode,
-    submitUrl,
-    cancelUrl,
-    lookups,
-}: UserFormProps) {
+export function UserForm({ user, mode, submitUrl, lookups }: UserFormProps) {
     const form = useForm<UserFormData>(defaultsFrom(user));
-    const { data, setData, post, put, processing, errors, reset } = form;
+    const { data, setData, post, put, processing, errors } = form;
 
     const isEdit = mode === "edit";
     const [tab, setTab] = useState<TabKey>("identity");
+
+    const tabIndex = TABS.findIndex((t) => t.key === tab);
+    const isFirst = tabIndex === 0;
+    const isLast = tabIndex === TABS.length - 1;
 
     const subCountyOptions = useMemo(
         () =>
@@ -399,28 +396,31 @@ export function UserForm({
         if (first) setTab(first.key);
     }, [errorMap, processing]);
 
-    const submit = useCallback(
-        (e: React.FormEvent) => {
-            e.preventDefault();
-            submittedOnce.current = true;
+    const goNext = useCallback(() => {
+        if (!isLast) setTab(TABS[tabIndex + 1].key);
+    }, [isLast, tabIndex]);
 
-            const payload: UserFormData = { ...data };
-            if (isEdit) payload.password = data.password || "";
-            form.transform(() => payload);
+    const goPrev = useCallback(() => {
+        if (!isFirst) setTab(TABS[tabIndex - 1].key);
+    }, [isFirst, tabIndex]);
 
-            if (isEdit) {
-                put(submitUrl, { preserveScroll: true });
-            } else {
-                post(submitUrl, { preserveScroll: true });
-            }
-        },
-        [form, data, isEdit, put, post, submitUrl],
-    );
+    /**
+     * Only the explicit submit button (via FormFooter's onSubmit) calls this.
+     * Never invoked by Enter key, Next, or Previous.
+     */
+    const handleSubmit = useCallback(() => {
+        submittedOnce.current = true;
 
-    const cancel = useCallback(() => {
-        reset();
-        window.location.href = cancelUrl;
-    }, [reset, cancelUrl]);
+        const payload: UserFormData = { ...data };
+        if (isEdit) payload.password = data.password || "";
+        form.transform(() => payload);
+
+        if (isEdit) {
+            put(submitUrl, { preserveScroll: true });
+        } else {
+            post(submitUrl, { preserveScroll: true });
+        }
+    }, [form, data, isEdit, put, post, submitUrl]);
 
     const setStr =
         <
@@ -439,7 +439,9 @@ export function UserForm({
 
     return (
         <form
-            onSubmit={submit}
+            // Block implicit submit (Enter key). Only the explicit submit
+            // button in FormFooter triggers a save.
+            onSubmit={(e) => e.preventDefault()}
             className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]"
         >
             <aside className="lg:sticky lg:top-4 lg:self-start">
@@ -733,40 +735,17 @@ export function UserForm({
                     </FormCard>
                 )}
 
-                <div className="sticky bottom-0 z-10 -mx-4 mt-2 flex items-center justify-between gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
-                    <p className="hidden text-xs text-muted-foreground sm:block">
-                        Section{" "}
-                        <span className="font-medium text-foreground">
-                            {TABS.findIndex((t) => t.key === tab) + 1}
-                        </span>{" "}
-                        of {TABS.length}
-                    </p>
-                    <div className="flex items-center gap-2">
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={cancel}
-                            disabled={processing}
-                        >
-                            <X className="mr-2 h-4 w-4" />
-                            Cancel
-                        </Button>
-                        <Button
-                            type="submit"
-                            size="sm"
-                            disabled={processing}
-                            className="min-w-[150px]"
-                        >
-                            <Save className="mr-2 h-4 w-4" />
-                            {processing
-                                ? "Saving…"
-                                : isEdit
-                                  ? "Update user"
-                                  : "Create user"}
-                        </Button>
-                    </div>
-                </div>
+                <FormFooter
+                    currentIndex={tabIndex}
+                    totalTabs={TABS.length}
+                    isFirst={isFirst}
+                    isLast={isLast}
+                    processing={processing}
+                    submitLabel={isEdit ? "Update user" : "Create user"}
+                    onPrevious={goPrev}
+                    onNext={goNext}
+                    onSubmit={handleSubmit}
+                />
             </div>
         </form>
     );

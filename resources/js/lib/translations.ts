@@ -34,6 +34,7 @@ export const translations = {
         liveDashboard: "Live Dashboard",
         realTimeStats: "Real-time statistics",
         updatedAgo: "Updated 2 min ago",
+        loading: "Loading…",
         secure: "Secure",
 
         // ============ CTAs & BANNER ============
@@ -284,6 +285,7 @@ export const translations = {
         liveDashboard: "Dashibodi Hai",
         realTimeStats: "Takwimu za wakati halisi",
         updatedAgo: "Imesasishwa dakika 2 zilizopita",
+        loading: "Inapakia…",
         secure: "Salama",
 
         // ============ CTAs & BANNER ============
@@ -539,6 +541,7 @@ export const translations = {
         liveDashboard: "Dashibodi Mwĩtu",
         realTimeStats: "Mavoo ma ĩvinda yĩthe",
         updatedAgo: "Yathokw'e nthĩ ĩno",
+        loading: "Ĩkũthokwa…",
         secure: "Ĩsalama",
 
         // ============ CTAs & BANNER ============

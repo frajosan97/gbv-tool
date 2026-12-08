@@ -12,21 +12,22 @@ import {
 } from "lucide-react";
 import GuestLayout from "@/layouts/guest-layout";
 import { useLanguage } from "@/hooks/use-language";
+import { useDashboardStats } from "@/hooks/use-dashboard-stats";
 import type { TranslationKey } from "@/lib/translations";
 
 // ============ SHARED CLASSES ============
 const CARD_BASE =
     "rounded-xl border border-border bg-card p-4 shadow-sm transition-all hover:border-primary/30 hover:shadow-md";
 
-// ============ STATIC CONFIG (non-translatable) ============
-const COUNTY_STATS: { labelKey: TranslationKey; value: string }[] = [
-    { labelKey: "population", value: "1.2M" },
-    { labelKey: "area", value: "30,496 km²" },
-    { labelKey: "wards", value: "40" },
-    { labelKey: "facilities", value: "147" },
+// ============ FALLBACK CONFIG (used while loading / on error) ============
+const COUNTY_STATS_FALLBACK: { labelKey: TranslationKey; value: string }[] = [
+    { labelKey: "population", value: "—" },
+    { labelKey: "area", value: "—" },
+    { labelKey: "wards", value: "—" },
+    { labelKey: "facilities", value: "—" },
 ];
 
-const DASHBOARD_STATS: {
+const DASHBOARD_STATS_FALLBACK: {
     labelKey: TranslationKey;
     value: string;
     trend: string;
@@ -37,8 +38,8 @@ const DASHBOARD_STATS: {
 }[] = [
     {
         labelKey: "activeCases",
-        value: "247",
-        trend: "+12%",
+        value: "—",
+        trend: "0%",
         trendUp: true,
         icon: Heart,
         color: "text-blue-500 dark:text-blue-400",
@@ -46,8 +47,8 @@ const DASHBOARD_STATS: {
     },
     {
         labelKey: "survivorsHelped",
-        value: "1,847",
-        trend: "+23%",
+        value: "—",
+        trend: "0%",
         trendUp: true,
         icon: Users,
         color: "text-primary",
@@ -55,8 +56,8 @@ const DASHBOARD_STATS: {
     },
     {
         labelKey: "partnerAgencies",
-        value: "43",
-        trend: "+5",
+        value: "—",
+        trend: "0%",
         trendUp: true,
         icon: Building2,
         color: "text-purple-500 dark:text-purple-400",
@@ -64,8 +65,8 @@ const DASHBOARD_STATS: {
     },
     {
         labelKey: "responseTime",
-        value: "4.2m",
-        trend: "-18%",
+        value: "—",
+        trend: "0%",
         trendUp: false,
         icon: Activity,
         color: "text-amber-500 dark:text-amber-400",
@@ -73,14 +74,84 @@ const DASHBOARD_STATS: {
     },
 ];
 
-const MONTHLY_TARGET: { labelKey: TranslationKey; percent: number } = {
-    labelKey: "monthlyTarget",
-    percent: 78,
-};
+// Static presentation metadata (icons/colors) – order matches API output
+const DASHBOARD_PRESENTATION = [
+    {
+        key: "active_cases" as const,
+        labelKey: "activeCases" as TranslationKey,
+        icon: Heart,
+        color: "text-blue-500 dark:text-blue-400",
+        bg: "bg-blue-50 dark:bg-blue-500/10",
+    },
+    {
+        key: "survivors_helped" as const,
+        labelKey: "survivorsHelped" as TranslationKey,
+        icon: Users,
+        color: "text-primary",
+        bg: "bg-primary/5 dark:bg-primary/10",
+    },
+    {
+        key: "partner_agencies" as const,
+        labelKey: "partnerAgencies" as TranslationKey,
+        icon: Building2,
+        color: "text-purple-500 dark:text-purple-400",
+        bg: "bg-purple-50 dark:bg-purple-500/10",
+    },
+    {
+        key: "response_time" as const,
+        labelKey: "responseTime" as TranslationKey,
+        icon: Activity,
+        color: "text-amber-500 dark:text-amber-400",
+        bg: "bg-amber-50 dark:bg-amber-500/10",
+    },
+];
 
 // ============ COMPONENT ============
 export default function Welcome() {
     const { t } = useLanguage();
+    const { data, loading } = useDashboardStats();
+
+    // ---- Build county stats (live or fallback) ----
+    const countyStats =
+        data && !loading
+            ? [
+                  {
+                      labelKey: "population" as TranslationKey,
+                      value: data.county.population,
+                  },
+                  {
+                      labelKey: "area" as TranslationKey,
+                      value: data.county.area,
+                  },
+                  {
+                      labelKey: "wards" as TranslationKey,
+                      value: String(data.county.wards),
+                  },
+                  {
+                      labelKey: "facilities" as TranslationKey,
+                      value: String(data.county.facilities),
+                  },
+              ]
+            : COUNTY_STATS_FALLBACK;
+
+    // ---- Build dashboard stats (live or fallback) ----
+    const dashboardStats =
+        data && !loading
+            ? DASHBOARD_PRESENTATION.map((pres) => {
+                  const live = data.dashboard[pres.key];
+                  return {
+                      labelKey: pres.labelKey,
+                      value: String(live.value),
+                      trend: live.trend,
+                      trendUp: live.trend_up,
+                      icon: pres.icon,
+                      color: pres.color,
+                      bg: pres.bg,
+                  };
+              })
+            : DASHBOARD_STATS_FALLBACK;
+
+    const monthlyPercent = data?.monthly.percent ?? 0;
 
     const scrollToSection = (id: string): void => {
         const element = document.getElementById(id);
@@ -160,7 +231,7 @@ export default function Welcome() {
                             </p>
 
                             <div className="mb-10 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                                {COUNTY_STATS.map((stat) => (
+                                {countyStats.map((stat) => (
                                     <div
                                         key={stat.labelKey}
                                         className={CARD_BASE}
@@ -215,7 +286,7 @@ export default function Welcome() {
 
                                 <div className="p-6">
                                     <div className="grid grid-cols-2 gap-4 mb-8">
-                                        {DASHBOARD_STATS.map((stat, i) => {
+                                        {dashboardStats.map((stat, i) => {
                                             const Icon = stat.icon;
                                             return (
                                                 <div
@@ -257,17 +328,17 @@ export default function Welcome() {
                                     <div className="mb-6">
                                         <div className="mb-2 flex justify-between text-xs font-bold">
                                             <span className="text-muted-foreground">
-                                                {t(MONTHLY_TARGET.labelKey)}
+                                                {t("monthlyTarget")}
                                             </span>
                                             <span className="text-foreground">
-                                                {MONTHLY_TARGET.percent}%
+                                                {monthlyPercent}%
                                             </span>
                                         </div>
                                         <div className="h-2.5 overflow-hidden rounded-full bg-secondary">
                                             <div
-                                                className="h-full rounded-full bg-primary relative"
+                                                className="h-full rounded-full bg-primary relative transition-all duration-700 ease-out"
                                                 style={{
-                                                    width: `${MONTHLY_TARGET.percent}%`,
+                                                    width: `${monthlyPercent}%`,
                                                 }}
                                             >
                                                 <div className="absolute inset-0 bg-white/20 w-full animate-pulse" />
@@ -277,7 +348,9 @@ export default function Welcome() {
 
                                     <div className="flex items-center justify-between border-t border-border pt-5">
                                         <span className="text-xs font-medium text-muted-foreground">
-                                            {t("updatedAgo")}
+                                            {loading
+                                                ? t("loading")
+                                                : t("updatedAgo")}
                                         </span>
                                         <span className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-primary-foreground shadow-sm">
                                             <Lock size={10} /> {t("secure")}

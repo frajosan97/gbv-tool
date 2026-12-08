@@ -29,6 +29,11 @@ return new class extends Migration {
             $table->foreignId('partner_id')->nullable()->constrained()->nullOnDelete();
 
             $table->string('password');
+            $table->timestamp('password_changed_at')->nullable();
+            $table->timestamp('last_login_at')->nullable();
+            $table->unsignedInteger('login_attempts')->default(0);
+            $table->timestamp('locked_until')->nullable();
+
             $table->rememberToken();
             $table->timestamps();
             $table->softDeletes();

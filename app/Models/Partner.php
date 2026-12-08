@@ -2,14 +2,16 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Notifications\Notifiable;
 
 class Partner extends Model
 {
-    use SoftDeletes;
+    use Notifiable, SoftDeletes;
 
     protected $fillable = [
         'organization_name',
@@ -110,5 +112,10 @@ class Partner extends Model
     public function incomingReferrals(): HasMany
     {
         return $this->hasMany(Referral::class, 'to_partner_id');
+    }
+
+    protected function name(): Attribute
+    {
+        return Attribute::get(fn(): string => (string) $this->organization_name);
     }
 }

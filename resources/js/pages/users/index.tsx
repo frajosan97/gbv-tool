@@ -1,12 +1,9 @@
 import { Head, Link, router } from "@inertiajs/react";
 import {
     Eye,
-    KeyRound,
     Pencil,
     Plus,
-    Power,
     RotateCcw,
-    ShieldCheck,
     Trash2,
     UserCog,
     Users,
@@ -156,12 +153,6 @@ export default function UsersIndex({
     const handleRefresh = useCallback(() => {
         setIsRefreshing(true);
         router.reload({ onFinish: () => setIsRefreshing(false) });
-    }, []);
-
-    const toggleActive = useCallback((u: UserRow) => {
-        router.patch(`/users/${u.id}/toggle-active`, undefined, {
-            preserveScroll: true,
-        });
     }, []);
 
     const restore = useCallback((u: UserRow) => {
@@ -357,20 +348,6 @@ export default function UsersIndex({
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                title={u.is_active ? "Deactivate" : "Activate"}
-                                onClick={() => toggleActive(u)}
-                            >
-                                <Power
-                                    className={
-                                        u.is_active
-                                            ? "h-4 w-4 text-emerald-600"
-                                            : "h-4 w-4 text-muted-foreground"
-                                    }
-                                />
-                            </Button>
-                            <Button
-                                variant="ghost"
-                                size="icon"
                                 asChild
                                 title="Edit"
                             >
@@ -404,14 +381,7 @@ export default function UsersIndex({
                 </>
             );
         },
-        [
-            deleting,
-            deleteTarget,
-            requestDelete,
-            can.manage,
-            toggleActive,
-            restore,
-        ],
+        [deleting, deleteTarget, requestDelete, can.manage, restore],
     );
 
     return (

@@ -5,10 +5,9 @@ import InputError from "@/components/input-error";
 import PasswordInput from "@/components/password-input";
 import CustomReactSelect from "@/components/custom-react-select";
 import TextLink from "@/components/text-link";
-import { Button } from "@/components/ui/button";
+import { FormFooter } from "@/components/form-footer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
 import {
     subCountiesOf,
     useAppData,
@@ -115,6 +114,8 @@ export default function Register({ passwordRules }: Props) {
     ];
 
     const currentIndex = steps.findIndex((t) => t.key === activeTab);
+    const isFirst = currentIndex === 0;
+    const isLast = currentIndex === steps.length - 1;
 
     /**
      * Validate a specific step. Reused by validateCurrentStep (Next button)
@@ -202,6 +203,20 @@ export default function Register({ passwordRules }: Props) {
         }
     };
 
+    /**
+     * Called ONLY by FormFooter's onSubmit (explicit submit button click).
+     * Validates every step; if anything is invalid, jump back to that step
+     * and do NOT submit.
+     */
+    const handleSubmitClick = (submit: () => void) => {
+        const firstInvalidStep = validateAllSteps();
+        if (firstInvalidStep) {
+            setActiveTab(firstInvalidStep);
+            return;
+        }
+        submit();
+    };
+
     // ─────────────────────────────────────────────────────────────────────
     // SUCCESS SCREEN
     // Driven by Inertia's shared flash prop. After RegisterResponse flashes
@@ -239,31 +254,16 @@ export default function Register({ passwordRules }: Props) {
             <Head title="Register" />
             <Form
                 {...store.form()}
-                onSubmit={(e) => {
-                    // Block submission on any non-final tab and advance instead.
-                    if (activeTab !== "security") {
-                        e.preventDefault();
-                        handleNext();
-                        return;
-                    }
-
-                    // Final tab: validate every step before letting the POST
-                    // through. Jump to the first invalid step if any fail.
-                    const firstInvalidStep = validateAllSteps();
-                    if (firstInvalidStep) {
-                        e.preventDefault();
-                        setActiveTab(firstInvalidStep);
-                    }
-                }}
+                // Block implicit submit (Enter key). Only the explicit submit
+                // button in FormFooter triggers a save.
+                onSubmit={(e) => e.preventDefault()}
                 onKeyDown={(e) => {
                     // Enter inside a text input implicitly submits the form.
-                    // On non-final tabs, intercept it and advance instead.
-                    if (e.key === "Enter" && activeTab !== "security") {
+                    // Block it entirely — the user must click Next or Submit.
+                    if (e.key === "Enter") {
                         const target = e.target as HTMLElement;
                         if (target.tagName === "TEXTAREA") return;
-
                         e.preventDefault();
-                        handleNext();
                     }
                 }}
                 transform={(data) => ({
@@ -284,7 +284,7 @@ export default function Register({ passwordRules }: Props) {
                 disableWhileProcessing
                 className="flex flex-col gap-6"
             >
-                {({ processing, errors }) => {
+                {({ processing, errors, submit }) => {
                     const allErrors = { ...errors, ...clientErrors };
 
                     return (
@@ -657,42 +657,17 @@ export default function Register({ passwordRules }: Props) {
 
                             {/* ---------------- Footer Actions ---------------- */}
                             <div className="flex flex-col gap-4">
-                                <div className="flex items-center justify-between gap-4">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={handlePrev}
-                                        disabled={currentIndex === 0}
-                                        className={
-                                            currentIndex === 0
-                                                ? "invisible"
-                                                : ""
-                                        }
-                                    >
-                                        Previous
-                                    </Button>
-
-                                    {activeTab !== "security" ? (
-                                        <Button
-                                            type="button"
-                                            onClick={handleNext}
-                                        >
-                                            Next
-                                        </Button>
-                                    ) : (
-                                        <Button
-                                            type="submit"
-                                            className="w-full sm:w-auto"
-                                            disabled={processing}
-                                            data-test="register-user-button"
-                                        >
-                                            {processing && (
-                                                <Spinner className="mr-2" />
-                                            )}
-                                            Create account
-                                        </Button>
-                                    )}
-                                </div>
+                                <FormFooter
+                                    currentIndex={currentIndex}
+                                    totalTabs={steps.length}
+                                    isFirst={isFirst}
+                                    isLast={isLast}
+                                    processing={processing}
+                                    submitLabel="Create account"
+                                    onPrevious={handlePrev}
+                                    onNext={handleNext}
+                                    onSubmit={() => handleSubmitClick(submit)}
+                                />
 
                                 <div className="text-center text-sm text-muted-foreground">
                                     Already have an account?{" "}

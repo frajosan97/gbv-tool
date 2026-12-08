@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Notifications\VerifyEmailNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -46,6 +47,11 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  * @property-read string $avatar_url
+ * @property-read County|null $county
+ * @property-read SubCounty|null $subCounty
+ * @property-read Ward|null $ward
+ * @property-read Village|null $village
+ * @property-read Partner|null $partner
  */
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
@@ -113,6 +119,40 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /* =========================================================
+     *  BOOT
+     * ========================================================= */
+
+    protected static function booted(): void
+    {
+        // Clean up the avatar file on hard delete.
+        static::forceDeleting(function (User $user) {
+            $user->deleteAvatarFile();
+        });
+
+        // Keep password_changed_at in sync with password updates,
+        // so callers (UserService, ProfileController, password reset)
+        // never have to remember to set it.
+        static::saving(function (User $user) {
+            if ($user->isDirty('password')) {
+                $user->password_changed_at = now();
+            }
+        });
+    }
+
+    /* =========================================================
+     *  NOTIFICATIONS
+     * ========================================================= */
+
+    /**
+     * Use the branded verification email instead of Fortify's
+     * stock VerifyEmail notification.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmailNotification());
+    }
+
+    /* =========================================================
      *  AVATAR
      * ========================================================= */
 
@@ -126,7 +166,14 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
                 return asset('storage/' . ltrim($this->avatar, '/'));
             }
 
-            return asset('images/default-avatar.png');
+            // Online fallback: initials-based avatar from ui-avatars.com
+            return 'https://ui-avatars.com/api/?' . http_build_query([
+                'name' => $this->name ?: 'User',
+                'size' => 200,
+                'background' => '0D8ABC',
+                'color' => 'fff',
+                'bold' => 'true',
+            ]);
         });
     }
 
@@ -163,17 +210,6 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         }
     }
 
-    /**
-     * Clean up the avatar file when the user is hard-deleted.
-     * (Soft deletes keep the file; it is only removed on forceDelete.)
-     */
-    protected static function booted(): void
-    {
-        static::forceDeleting(function (User $user) {
-            $user->deleteAvatarFile();
-        });
-    }
-
     /* =========================================================
      *  ROLES / HELPERS
      * ========================================================= */
@@ -181,12 +217,33 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function isSuperAdmin(): bool
     {
         return $this->hasRole('Super Admin')
-            || $this->is_super_admin === true;
+            || ($this->is_super_admin ?? false) === true;
     }
 
+    public function isAdmin(): bool
+    {
+        return $this->hasRole('Admin');
+    }
+
+    /**
+     * "Partner Admin" in code corresponds to the `Partner`
+     * role seeded by RolePermissionSeeder. The role name
+     * literally is "Partner" — keep this helper aligned with
+     * the seeder so a rename in one place doesn't silently
+     * break the other.
+     */
     public function isPartnerAdmin(): bool
     {
-        return $this->hasRole('Partner Admin');
+        return $this->hasRole('Partner');
+    }
+
+    /**
+     * Whether the user is scoped to a partner organisation.
+     * Used by UserService::baseQuery to decide scoping.
+     */
+    public function isPartnerScoped(): bool
+    {
+        return !$this->isSuperAdmin() && $this->partner_id !== null;
     }
 
     /* =========================================================

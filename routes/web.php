@@ -36,7 +36,7 @@ Route::inertia('/resources', 'resources')->name('resources');
 Route::inertia('/privacy-policy', 'privacy-policy')->name('privacy-policy');
 Route::inertia('/terms-and-conditions', 'terms-and-conditions')->name('terms-and-conditions');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', 'password.changed'])->group(function () {
     /*
     |-----------------------------------------------------------------------
     | Dashboard
@@ -61,6 +61,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
         'referrals' => ReferralController::class,
         'users' => UserController::class,
     ]);
+
+    Route::prefix('users')->name('users.')->group(function () {
+        Route::patch('/{user}/toggle-active', [UserController::class, 'toggleActive'])
+            ->name('toggle-active');
+        Route::patch('/{user}/restore', [UserController::class, 'restore'])
+            ->name('restore')
+            ->withTrashed();
+        Route::delete('/{user}/force-delete', [UserController::class, 'forceDelete'])
+            ->name('force-delete')
+            ->withTrashed();
+    });
 
     Route::prefix('partners')->name('partners.')->group(function () {
         Route::post('/{partner}/verify', [PartnerController::class, 'verify'])
@@ -173,4 +184,5 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 });
 
+require __DIR__ . '/password.php';
 require __DIR__ . '/settings.php';

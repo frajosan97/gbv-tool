@@ -49,6 +49,7 @@ class RolePermissionSeeder extends Seeder
             'manage perpetrators',
 
             // Admin
+            'view users',          // ← new
             'manage users',
             'manage partners',
             'manage lookups',
@@ -66,15 +67,21 @@ class RolePermissionSeeder extends Seeder
         $counsellor = Role::findOrCreate('Counsellor', 'web');
         $partner = Role::findOrCreate('Partner', 'web');
 
-        // Super Admin: everything
+        // Super Admin: everything (includes view users + manage users)
         $superAdmin->syncPermissions(Permission::all());
 
-        // Admin: everything except managing lookups (delegate to super admin)
+        // Admin: everything EXCEPT lookups + user management.
+        // Admins handle day-to-day operations; user management is
+        // delegated to Super Admin and to each Partner for its own staff.
         $admin->syncPermissions(
-            Permission::whereNotIn('name', ['manage lookups'])->get()
+            Permission::whereNotIn('name', [
+                'manage lookups',
+                'view users',
+                'manage users',
+            ])->get()
         );
 
-        // Case Worker: open/track cases, upload files, referrals, notes
+        // Case Worker: unchanged
         $caseWorker->syncPermissions([
             'view survivors',
             'create survivors',
@@ -90,7 +97,7 @@ class RolePermissionSeeder extends Seeder
             'manage perpetrators',
         ]);
 
-        // Counsellor: notes + private notes + view cases
+        // Counsellor: unchanged
         $counsellor->syncPermissions([
             'view survivors',
             'view gbv cases',
@@ -100,7 +107,8 @@ class RolePermissionSeeder extends Seeder
             'create timelines',
         ]);
 
-        // Partner: scoped view/create, referrals
+        // Partner: unchanged domain perms + scoped user management.
+        // UserPolicy restricts Partner to users where partner_id === actor.partner_id.
         $partner->syncPermissions([
             'view survivors',
             'create survivors',
@@ -110,6 +118,8 @@ class RolePermissionSeeder extends Seeder
             'accept referrals',
             'complete referrals',
             'upload case files',
+            'view users',          // ← new
+            'manage users',        // ← new
         ]);
     }
 }

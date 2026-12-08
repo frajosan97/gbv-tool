@@ -30,6 +30,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { StatsCards, type StatCardData } from "@/components/stats-cards";
+import { RejectPartnerDialog } from "@/components/modals/reject-partner-dialog";
 import { cn } from "@/lib/utils";
 
 import {
@@ -87,8 +88,6 @@ function VerifiedBadge({ verified }: { verified: boolean }) {
 
 type Tab = "profile" | "users" | "survivors" | "cases";
 
-type VerifyAction = "verify" | "reject";
-
 // ---------- Page ----------
 
 interface PartnerShowProps {
@@ -117,8 +116,10 @@ export default function PartnerShow({ partner, can }: PartnerShowProps) {
     const [deleting, setDeleting] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
 
-    const [verifyTarget, setVerifyTarget] = useState<VerifyAction | null>(null);
+    const [verifyOpen, setVerifyOpen] = useState(false);
     const [verifying, setVerifying] = useState(false);
+
+    const [rejectOpen, setRejectOpen] = useState(false);
 
     // ---------- Actions ----------
 
@@ -133,20 +134,19 @@ export default function PartnerShow({ partner, can }: PartnerShowProps) {
     }, [partner.id]);
 
     const confirmVerify = useCallback(() => {
-        if (!verifyTarget) return;
         setVerifying(true);
         router.post(
             `/partners/${partner.id}/verify`,
-            { action: verifyTarget },
+            { action: "verify" },
             {
                 preserveScroll: true,
                 onFinish: () => {
                     setVerifying(false);
-                    setVerifyTarget(null);
+                    setVerifyOpen(false);
                 },
             },
         );
-    }, [partner.id, verifyTarget]);
+    }, [partner.id]);
 
     const handlePrint = useCallback(() => {
         window.open(`/partners/${partner.id}/print`, "_blank");
@@ -295,36 +295,25 @@ export default function PartnerShow({ partner, can }: PartnerShowProps) {
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        onClick={() =>
-                                            setVerifyTarget("verify")
-                                        }
+                                        onClick={() => setVerifyOpen(true)}
                                         disabled={
                                             verifying || partner.is_verified
                                         }
                                         className="text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-40 dark:hover:bg-emerald-900/20"
                                     >
                                         <ShieldCheck className="mr-2 h-4 w-4" />
-                                        {verifying && verifyTarget === "verify"
-                                            ? "Verifying…"
-                                            : "Verify"}
+                                        {verifying ? "Verifying…" : "Verify"}
                                     </Button>
 
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        onClick={() =>
-                                            setVerifyTarget("reject")
-                                        }
-                                        disabled={
-                                            verifying ||
-                                            partner.status === "rejected"
-                                        }
+                                        onClick={() => setRejectOpen(true)}
+                                        disabled={partner.status === "rejected"}
                                         className="text-amber-600 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-40 dark:hover:bg-amber-900/20"
                                     >
                                         <ShieldOff className="mr-2 h-4 w-4" />
-                                        {verifying && verifyTarget === "reject"
-                                            ? "Rejecting…"
-                                            : "Reject"}
+                                        Reject
                                     </Button>
                                 </>
                             )}
@@ -458,48 +447,30 @@ export default function PartnerShow({ partner, can }: PartnerShowProps) {
                 </motion.div>
             </div>
 
-            {/* ---------- Verify / Reject dialog ---------- */}
+            {/* ---------- Verify dialog ---------- */}
             <AlertDialog
-                open={verifyTarget !== null}
-                onOpenChange={(open) =>
-                    !verifying && !open && setVerifyTarget(null)
-                }
+                open={verifyOpen}
+                onOpenChange={(open) => !verifying && setVerifyOpen(open)}
             >
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {verifyTarget === "verify"
-                                ? "Verify partner?"
-                                : "Reject partner?"}
-                        </AlertDialogTitle>
+                        <AlertDialogTitle>Verify partner?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            {verifyTarget === "verify" ? (
-                                <>
-                                    This will mark{" "}
-                                    <span className="font-medium text-foreground">
-                                        {partner.organization_name}
-                                    </span>{" "}
-                                    as verified and set their status to{" "}
-                                    <span className="font-medium text-foreground">
-                                        Approved
-                                    </span>
-                                    .
-                                </>
-                            ) : (
-                                <>
-                                    This will mark{" "}
-                                    <span className="font-medium text-foreground">
-                                        {partner.organization_name}
-                                    </span>{" "}
-                                    as rejected and remove any verification.
-                                </>
-                            )}
+                            This will mark{" "}
+                            <span className="font-medium text-foreground">
+                                {partner.organization_name}
+                            </span>{" "}
+                            as verified and set their status to{" "}
+                            <span className="font-medium text-foreground">
+                                Approved
+                            </span>
+                            . The partner will be notified by email.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel
                             disabled={verifying}
-                            onClick={() => setVerifyTarget(null)}
+                            onClick={() => setVerifyOpen(false)}
                         >
                             Cancel
                         </AlertDialogCancel>
@@ -509,21 +480,19 @@ export default function PartnerShow({ partner, can }: PartnerShowProps) {
                                 e.preventDefault();
                                 confirmVerify();
                             }}
-                            className={
-                                verifyTarget === "verify"
-                                    ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                                    : "bg-amber-600 text-white hover:bg-amber-700"
-                            }
+                            className="bg-emerald-600 text-white hover:bg-emerald-700"
                         >
-                            {verifying
-                                ? "Working…"
-                                : verifyTarget === "verify"
-                                  ? "Verify"
-                                  : "Reject"}
+                            {verifying ? "Working…" : "Verify"}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            {/* ---------- Reject dialog ---------- */}
+            <RejectPartnerDialog
+                partner={rejectOpen ? partner : null}
+                onOpenChange={(open) => setRejectOpen(open)}
+            />
 
             {/* ---------- Delete dialog ---------- */}
             <AlertDialog
