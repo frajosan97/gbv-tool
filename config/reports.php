@@ -36,7 +36,7 @@ return [
         'short_name' => 'Kitui GBV',
         'county' => 'Kitui County',
         'tagline' => 'Gender-Based Violence Information System',
-        'logo' => 'logo.png',              // public/logo.png
+        'logo' => 'logos/light-mode-logo.png',
         'confidential' => 'Confidential — For Authorized Use Only',
         'generated_by' => 'Kitui County Government',
     ],

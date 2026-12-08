@@ -223,7 +223,7 @@ class GbvCaseController extends Controller
             ->orderBy('full_name')
             ->limit(500)
             ->get(['id', 'unique_code', 'full_name', 'anonymous'])
-            ->map(function (\stdClass $s) {
+            ->map(function ($s) {
                 return [
                     'id' => (int) $s->id,
                     'name' => $s->anonymous ? 'Anonymous survivor' : ($s->full_name ?: $s->unique_code),
