@@ -2,9 +2,11 @@ import { Head, Link, router, setLayoutProps } from "@inertiajs/react";
 import { motion } from "framer-motion";
 import {
     Calendar,
+    ChevronDown,
     Clock,
     FileText,
     FolderClosed,
+    Loader2,
     MapPin,
     Pencil,
     Printer,
@@ -31,6 +33,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { PageHeader } from "@/components/page-header";
 import { StatsCards, type StatCardData } from "@/components/stats-cards";
 
@@ -114,19 +124,13 @@ const TAB_ICONS = {
     timeline: Clock,
 } as const;
 
-const REFRESH_ONLY = [
-    "case",
-    "can",
-    "files",
-    "perpetrators",
-    "referrals",
-    "notes",
-    "timeline",
-] as const;
-
 // ---------- Page ----------
 
-export default function GbvCaseShow({ case: gbvCase, can }: GbvCaseShowProps) {
+export default function GbvCaseShow({
+    case: gbvCase,
+    can,
+    statuses = [],
+}: GbvCaseShowProps) {
     useEffect(() => {
         setLayoutProps({
             breadcrumbs: [
@@ -142,7 +146,13 @@ export default function GbvCaseShow({ case: gbvCase, can }: GbvCaseShowProps) {
     const [tab, setTab] = useState<Tab>("overview");
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
-    const [refreshing, setRefreshing] = useState(false);
+    const [statusChanging, setStatusChanging] = useState<number | null>(null);
+
+    // Pending status awaiting confirmation
+    const [pendingStatus, setPendingStatus] = useState<{
+        id: number;
+        name: string;
+    } | null>(null);
 
     // ---------- Actions ----------
 
@@ -161,16 +171,38 @@ export default function GbvCaseShow({ case: gbvCase, can }: GbvCaseShowProps) {
         window.open(`/gbv-cases/${gbvCase.id}/print`, "_blank");
     }, [gbvCase.id]);
 
-    const refresh = useCallback(() => {
-        if (refreshing) return;
-        setRefreshing(true);
-        router.reload({
-            only: [...REFRESH_ONLY],
-            onSuccess: () => toast.success("Case data refreshed."),
-            onError: () => toast.error("Failed to refresh case."),
-            onFinish: () => setRefreshing(false),
-        });
-    }, [refreshing]);
+    // Open the confirmation dialog (no request yet)
+    const requestStatusChange = useCallback(
+        (status: { id: number; name: string }) => {
+            if (status.id === gbvCase.status?.id) return;
+            setPendingStatus(status);
+        },
+        [gbvCase.status?.id],
+    );
+
+    // Actually perform the change (called from the dialog)
+    const confirmStatusChange = useCallback(() => {
+        if (!pendingStatus) return;
+
+        const statusId = pendingStatus.id;
+
+        setStatusChanging(statusId);
+        router.patch(
+            `/gbv-cases/${gbvCase.id}/status`,
+            { status_id: statusId },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: () => toast.success("Case status updated."),
+                onError: (errors) =>
+                    toast.error(errors.status_id ?? "Failed to update status."),
+                onFinish: () => {
+                    setStatusChanging(null);
+                    setPendingStatus(null);
+                },
+            },
+        );
+    }, [gbvCase.id, pendingStatus]);
 
     const openDelete = useCallback(() => setDeleteOpen(true), []);
 
@@ -318,11 +350,57 @@ export default function GbvCaseShow({ case: gbvCase, can }: GbvCaseShowProps) {
                             )}
                         </>
                     }
-                    backHref={cases.url()}
-                    onRefresh={refresh}
-                    isRefreshing={refreshing}
                     actions={
                         <>
+                            {can.update && statuses.length > 0 && (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={statusChanging !== null}
+                                        >
+                                            {statusChanging !== null ? (
+                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                            ) : (
+                                                <ShieldCheck className="h-4 w-4" />
+                                            )}
+                                            <span className="ml-1.5 hidden sm:inline">
+                                                {gbvCase.status?.name ??
+                                                    "Change status"}
+                                            </span>
+                                            <ChevronDown className="ml-1 h-4 w-4 opacity-60" />
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent
+                                        align="end"
+                                        className="w-56"
+                                    >
+                                        <DropdownMenuLabel>
+                                            Change status
+                                        </DropdownMenuLabel>
+                                        <DropdownMenuSeparator />
+                                        {statuses.map((s) => (
+                                            <DropdownMenuItem
+                                                key={s.id}
+                                                disabled={
+                                                    statusChanging !== null
+                                                }
+                                                onSelect={() =>
+                                                    requestStatusChange(s)
+                                                }
+                                                className="flex items-center justify-between"
+                                            >
+                                                <span>{s.name}</span>
+                                                {s.id ===
+                                                    gbvCase.status?.id && (
+                                                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                                                )}
+                                            </DropdownMenuItem>
+                                        ))}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
                             {can.print && (
                                 <Button
                                     variant="outline"
@@ -445,6 +523,48 @@ export default function GbvCaseShow({ case: gbvCase, can }: GbvCaseShowProps) {
                 </motion.div>
             </div>
 
+            {/* ----- Status change confirmation ----- */}
+            <AlertDialog
+                open={pendingStatus !== null}
+                onOpenChange={(open) => {
+                    if (!open) setPendingStatus(null);
+                }}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Change case status?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Change status from{" "}
+                            <span className="font-medium text-foreground">
+                                {gbvCase.status?.name ?? "—"}
+                            </span>{" "}
+                            to{" "}
+                            <span className="font-medium text-foreground">
+                                {pendingStatus?.name ?? "—"}
+                            </span>
+                            . This will be recorded on the case timeline.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={statusChanging !== null}>
+                            Cancel
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={statusChanging !== null}
+                            onClick={(e) => {
+                                e.preventDefault();
+                                confirmStatusChange();
+                            }}
+                        >
+                            {statusChanging !== null
+                                ? "Updating…"
+                                : "Confirm change"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            {/* ----- Delete confirmation ----- */}
             <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader>

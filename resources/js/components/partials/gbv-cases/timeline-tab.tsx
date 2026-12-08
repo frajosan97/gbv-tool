@@ -12,14 +12,7 @@ import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/formatters";
 
-export interface TimelineEvent {
-    id: string;
-    type: "case" | "file" | "perpetrator" | "referral" | "note" | "status";
-    title: string;
-    description?: string;
-    actor?: string;
-    timestamp: string;
-}
+import type { TimelineEvent } from "@/types/gbv-cases";
 
 interface Props {
     caseId: number;

@@ -279,6 +279,24 @@ class GbvCaseService
         });
     }
 
+    public function updateStatus(GbvCase $case, array $data, User $actor): GbvCase
+    {
+        return DB::transaction(function () use ($case, $data, $actor) {
+            $case->fill(['case_status_id' => (int) $data['status_id']])->save();
+
+            $this->logTimeline(
+                $case,
+                'status',
+                "Case {$case->case_number} status changed",
+                $case->status?->name,
+                $actor,
+                ['case_status_id' => $case->case_status_id],
+            );
+
+            return $case->refresh();
+        });
+    }
+
     public function delete(GbvCase $case, ?User $actor = null): void
     {
         DB::transaction(function () use ($case, $actor) {

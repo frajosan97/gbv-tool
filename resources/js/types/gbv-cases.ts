@@ -289,6 +289,7 @@ export interface GbvCaseShowProps {
     lookups: {
         fileTypes: Lookup[];
     };
+    statuses: Lookup[]; // <-- add this (already defined in @/types)
     can: {
         update: boolean;
         delete: boolean;

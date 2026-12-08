@@ -144,6 +144,10 @@ Route::middleware(['auth', 'verified', 'password.changed'])->group(function () {
             ->name('notes.update');
         Route::delete('/{gbvCase}/notes/{note}', [CaseNoteController::class, 'destroy'])
             ->name('notes.destroy');
+
+        // Status
+        Route::patch('/{gbvCase}/status', [GbvCaseController::class, 'updateStatus'])
+            ->name('update-status');
     });
 
     // System Settings

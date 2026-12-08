@@ -12,6 +12,7 @@ use App\Models\CaseStatusOption;
 use App\Models\ConclusionType;
 use App\Models\ConfidentialityLevel;
 use App\Models\County;
+use App\Models\FileType;
 use App\Models\GbvCase;
 use App\Models\IncidentType;
 use App\Models\NoteType;
@@ -97,6 +98,10 @@ class GbvCaseController extends Controller
 
         return Inertia::render('gbv-cases/show', [
             'case' => (new GbvCaseResource($gbvCase))->resolve(),
+            'lookups' => [
+                'fileTypes' => FileType::orderBy('name')->get(['id', 'name']),
+            ],
+            'statuses' => CaseStatusOption::orderBy('name')->get(['id', 'name']),
             'can' => [
                 'update' => $user->can('update', $gbvCase),
                 'delete' => $user->can('delete', $gbvCase),
@@ -104,8 +109,6 @@ class GbvCaseController extends Controller
                 'print' => $user->can('print', $gbvCase),
                 'conclude' => $user->can('conclude', $gbvCase),
                 'export' => $user->can('export', GbvCase::class),
-
-                // ---- Notes ----
                 'createNote' => $user->can('create', [CaseNote::class, $gbvCase]),
                 'viewPrivateNotes' => $user->isSuperAdmin() || $user->can('view private case notes'),
             ],
@@ -149,6 +152,28 @@ class GbvCaseController extends Controller
         return redirect()
             ->route('gbv-cases.show', $gbvCase)
             ->with('success', 'GBV case updated successfully.');
+    }
+
+    /**
+     * Quick status change — lightweight PATCH endpoint used by the
+     * "Change status" dropdown on the case show page. Does not require
+     * the full UpdateGbvCaseRequest payload.
+     */
+    public function updateStatus(Request $request, GbvCase $gbvCase): RedirectResponse
+    {
+        $this->authorize('update', $gbvCase);
+
+        $validated = $request->validate([
+            'status_id' => ['required', 'integer', 'exists:case_status_options,id'],
+        ]);
+
+        if ((int) $gbvCase->case_status_id === (int) $validated['status_id']) {
+            return back()->with('info', 'Status is already set to that value.');
+        }
+
+        $this->cases->updateStatus($gbvCase, $validated, $request->user());
+
+        return back()->with('success', 'Case status updated.');
     }
 
     public function conclude(Request $request, GbvCase $gbvCase): RedirectResponse
