@@ -29,7 +29,7 @@ class DashboardStatsController extends Controller
                 'dashboard' => [
                     'active_cases' => ['value' => GbvCase::whereNull('concluded_at')->count()],
                     'survivors_helped' => ['value' => Survivor::count()],
-                    'partner_agencies' => ['value' => Partner::where('status', 'active')->count()],
+                    'partner_agencies' => ['value' => Partner::where('status', 'approved')->count()],
                     'response_time' => ['value' => $this->formatDuration($avgMinutes)],
                 ],
                 'monthly' => [
