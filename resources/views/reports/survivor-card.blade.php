@@ -220,8 +220,8 @@
                     <div class="label">Survivor Code</div>
                     <div class="value-code">{{ $survivor->unique_code }}</div>
 
-                    <div class="label">Name</div>
-                    <div class="value">{{ $displayName }}</div>
+                    {{-- <div class="label">Name</div>
+                    <div class="value">{{ $displayName }}</div> --}}
 
                     <table class="split-table">
                         <tr>
