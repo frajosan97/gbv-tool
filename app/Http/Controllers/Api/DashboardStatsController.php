@@ -7,44 +7,42 @@ use App\Models\GbvCase;
 use App\Models\Partner;
 use App\Models\Survivor;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class DashboardStatsController extends Controller
 {
     public function __invoke(): JsonResponse
     {
-        $payload = Cache::remember('dashboard:public', now()->addMinutes(5), function () {
-            $avgMinutes = $this->averageResponseMinutes();
+        $avgMinutes = $this->averageResponseMinutes();
 
-            return [
-                'county' => [
-                    'population' => (string) config('kitui.population', '1.2M'),
-                    'area' => (string) config('kitui.area', '30,496 km²'),
-                    'wards' => (int) DB::table('wards')->count(),
-                    'facilities' => (int) Partner::query()
-                        ->whereHas('organizationType', fn($q) => $q->where('slug', 'hospital'))
-                        ->count(),
-                ],
-                'dashboard' => [
-                    'active_cases' => ['value' => GbvCase::whereNull('concluded_at')->count()],
-                    'survivors_helped' => ['value' => Survivor::count()],
-                    'partner_agencies' => ['value' => Partner::where('status', 'approved')->count()],
-                    'response_time' => ['value' => $this->formatDuration($avgMinutes)],
-                ],
-                'monthly' => [
-                    'resolved' => GbvCase::whereBetween('concluded_at', [now()->startOfMonth(), now()])->count(),
-                    'goal' => max((int) config('kitui.monthly_target', 50), 1),
-                    'percent' => 0,
-                ],
-                'meta' => ['generated_at' => now()->toIso8601String()],
-            ];
-        });
+        $monthlyResolved = GbvCase::whereBetween('concluded_at', [now()->startOfMonth(), now()])->count();
+        $monthlyGoal = max((int) config('kitui.monthly_target', 50), 1);
 
-        $payload['monthly']['percent'] = (int) round(min(
-            100,
-            ($payload['monthly']['resolved'] / max($payload['monthly']['goal'], 1)) * 100,
-        ));
+        $payload = [
+            'county' => [
+                'population' => (string) config('kitui.population', '1.2M'),
+                'area' => (string) config('kitui.area', '30,496 km²'),
+                'wards' => (int) DB::table('wards')->count(),
+                'facilities' => (int) Partner::query()
+                    ->whereHas('organizationType', fn($q) => $q->where('slug', 'hospital'))
+                    ->count(),
+            ],
+            'dashboard' => [
+                'active_cases' => ['value' => GbvCase::whereNull('concluded_at')->count()],
+                'survivors_helped' => ['value' => Survivor::count()],
+                'partner_agencies' => ['value' => Partner::where('status', 'approved')->count()],
+                'response_time' => ['value' => $this->formatDuration($avgMinutes)],
+            ],
+            'monthly' => [
+                'resolved' => $monthlyResolved,
+                'goal' => $monthlyGoal,
+                'percent' => (int) round(min(
+                    100,
+                    ($monthlyResolved / $monthlyGoal) * 100,
+                )),
+            ],
+            'meta' => ['generated_at' => now()->toIso8601String()],
+        ];
 
         return response()->json($payload);
     }
