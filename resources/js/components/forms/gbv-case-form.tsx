@@ -1,5 +1,6 @@
 import { Link, useForm } from "@inertiajs/react";
 import {
+    AlertCircle,
     Check,
     ChevronRight,
     FileText,
@@ -11,6 +12,10 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import CustomReactSelect from "@/components/custom-react-select";
+import { FormFooter } from "./components/form-footer";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,19 +27,14 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent } from "@/components/ui/card";
-
-import CustomReactSelect from "@/components/custom-react-select";
-import { FormFooter } from "@/components/form-footer";
-
-import { cn } from "@/lib/utils";
 
 import {
     subCountiesOf,
-    wardsOf,
-    villagesOf,
     useAppData,
+    villagesOf,
+    wardsOf,
 } from "@/hooks/use-app-data";
+import { cn } from "@/lib/utils";
 
 import type { GbvCase, GbvCaseFormData, GbvCasesLookups } from "@/types";
 
@@ -134,8 +134,8 @@ function SectionHeader({
     description?: string;
 }) {
     return (
-        <div className="flex items-start gap-3">
-            <div className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
+        <div className="flex items-start gap-3 border-b border-border/60 pb-4">
+            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
                 <Icon className="h-4 w-4" />
             </div>
             <div className="min-w-0">
@@ -172,7 +172,7 @@ function Field({
     optional?: boolean;
 }) {
     return (
-        <div className={cn("flex flex-col gap-1.5", className)}>
+        <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
             <div className="flex items-baseline justify-between gap-2">
                 <Label
                     htmlFor={htmlFor}
@@ -187,30 +187,30 @@ function Field({
                     )}
                 </Label>
                 {optional && (
-                    <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">
                         Optional
                     </span>
                 )}
             </div>
             <div
                 className={cn(
-                    "[&_[data-slot=input]]:h-10",
+                    "min-w-0 [&_[data-slot=input]]:h-9 [&_[data-slot=input]]:w-full",
                     error &&
-                        "[&_[data-slot=input]]:border-rose-400 [&_[data-slot=input]]:focus-visible:ring-rose-300",
+                        "[&_[data-slot=input]]:border-rose-400 [&_[data-slot=input]]:focus-visible:ring-rose-300 [&_[data-slot=textarea]]:border-rose-400",
                 )}
             >
                 {children}
             </div>
             {hint && !error && (
-                <p className="text-xs text-muted-foreground">{hint}</p>
+                <p className="text-[11px] text-muted-foreground">{hint}</p>
             )}
             {error && (
                 <p
                     role="alert"
-                    className="flex items-center gap-1 text-xs font-medium text-rose-600"
+                    className="flex items-center gap-1 text-[11px] font-medium text-rose-600"
                 >
-                    <Info className="h-3 w-3" />
-                    {error}
+                    <Info className="h-3 w-3 shrink-0" />
+                    <span>{error}</span>
                 </p>
             )}
         </div>
@@ -245,18 +245,29 @@ function LabelSelect({
             <SelectTrigger
                 id={id}
                 aria-invalid={invalid || undefined}
-                className={cn("h-10", invalid && "border-rose-400")}
+                className={cn(
+                    "h-9 w-full min-w-0 bg-background [&>span]:min-w-0 [&>span]:truncate",
+                    invalid && "border-rose-400",
+                )}
             >
                 <SelectValue placeholder={placeholder} />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent
+                position="popper"
+                sideOffset={6}
+                className="max-h-72 max-w-[calc(100vw-2rem)] space-y-1 p-1.5"
+            >
                 {options.length === 0 ? (
                     <div className="px-3 py-2 text-xs text-muted-foreground">
                         {emptyText}
                     </div>
                 ) : (
                     options.map((o) => (
-                        <SelectItem key={o.id} value={String(o.id)}>
+                        <SelectItem
+                            key={o.id}
+                            value={String(o.id)}
+                            className="rounded-lg py-2 leading-snug"
+                        >
                             {o.name}
                         </SelectItem>
                     ))
@@ -268,17 +279,55 @@ function LabelSelect({
 
 function FormCard({
     children,
+    columns = 3,
     className,
 }: {
     children: React.ReactNode;
+    columns?: 1 | 2 | 3;
     className?: string;
 }) {
+    const colClass =
+        columns === 1
+            ? "grid-cols-1"
+            : columns === 2
+              ? "grid-cols-1 sm:grid-cols-2"
+              : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3";
+
     return (
-        <Card className={cn("shadow-sm", className)}>
-            <CardContent className="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-3">
+        <Card
+            className={cn(
+                "w-full min-w-0 rounded-2xl border-border/80 shadow-[0_1px_2px_0_rgb(0_0_0_/_0.03)]",
+                className,
+            )}
+        >
+            <CardContent
+                className={cn(
+                    "grid w-full min-w-0 gap-4 p-4 sm:gap-5 sm:p-6",
+                    colClass,
+                )}
+            >
                 {children}
             </CardContent>
         </Card>
+    );
+}
+
+function SummaryRow({
+    label,
+    value,
+}: {
+    label: string;
+    value: React.ReactNode;
+}) {
+    return (
+        <div className="flex min-w-0 flex-col gap-0.5 rounded-xl border border-border/70 bg-muted/25 px-3 py-2">
+            <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                {label}
+            </span>
+            <span className="min-w-0 break-words text-xs font-medium text-foreground">
+                {value}
+            </span>
+        </div>
     );
 }
 
@@ -286,81 +335,168 @@ function TabNav({
     active,
     onSelect,
     errorMap,
+    completedMap,
 }: {
     active: TabKey;
     onSelect: (t: TabKey) => void;
     errorMap: Record<TabKey, boolean>;
+    completedMap: Record<TabKey, boolean>;
 }) {
-    return (
-        <nav
-            aria-label="Form sections"
-            className="flex gap-1 overflow-x-auto rounded-xl border bg-card p-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:p-2"
-        >
-            {TABS.map((t, i) => {
-                const isActive = active === t.key;
-                const hasError = errorMap[t.key];
-                const Icon = t.icon;
+    const navRef = useRef<HTMLElement>(null);
+    const activeBtnRef = useRef<HTMLButtonElement>(null);
 
-                return (
-                    <button
-                        key={t.key}
-                        type="button"
-                        onClick={() => onSelect(t.key)}
-                        aria-current={isActive ? "step" : undefined}
-                        className={cn(
-                            "group relative flex min-w-fit items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors lg:w-full",
-                            isActive
-                                ? "bg-primary text-primary-foreground shadow-sm"
-                                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                        )}
-                    >
-                        <span
+    const activeIndex = Math.max(
+        0,
+        TABS.findIndex((t) => t.key === active),
+    );
+    const activeTab = TABS[activeIndex];
+    const progressPercent = ((activeIndex + 1) / TABS.length) * 100;
+
+    useEffect(() => {
+        const nav = navRef.current;
+        const btn = activeBtnRef.current;
+        if (!nav || !btn || nav.scrollWidth <= nav.clientWidth) return;
+
+        const targetLeft =
+            btn.offsetLeft - (nav.clientWidth - btn.offsetWidth) / 2;
+        nav.scrollTo({
+            left: Math.max(0, targetLeft),
+            behavior: "smooth",
+        });
+    }, [active]);
+
+    return (
+        <div className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/80 bg-card/95 p-1.5 shadow-[0_1px_2px_0_rgb(0_0_0_/_0.03)] backdrop-blur-sm lg:overflow-visible lg:p-2">
+            {/* Compact mobile step header & progress bar */}
+            <div className="mb-1.5 flex min-w-0 items-center justify-between gap-2 px-2 pt-1 lg:hidden">
+                <div className="flex min-w-0 items-center gap-2">
+                    <span className="inline-flex h-5 shrink-0 items-center rounded-md bg-muted px-1.5 text-[11px] font-semibold tabular-nums text-foreground">
+                        {activeIndex + 1}/{TABS.length}
+                    </span>
+                    <span className="truncate text-[11px] text-muted-foreground">
+                        {activeTab.description}
+                    </span>
+                </div>
+                <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">
+                    {Math.round(progressPercent)}%
+                </span>
+            </div>
+
+            <div className="mx-2 mb-2 h-1 overflow-hidden rounded-full bg-muted lg:hidden">
+                <div
+                    className="h-full rounded-full bg-primary transition-all duration-300 ease-out"
+                    style={{ width: `${progressPercent}%` }}
+                />
+            </div>
+
+            {/* Desktop inspector header */}
+            <div className="hidden items-center justify-between px-2.5 pb-2 pt-1 lg:flex">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                    Sections
+                </span>
+                <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+                    {activeIndex + 1} of {TABS.length}
+                </span>
+            </div>
+
+            <nav
+                ref={navRef}
+                aria-label="Form sections"
+                className="relative flex w-0 min-w-full snap-x snap-mandatory gap-1 overflow-x-auto pb-0.5 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:w-full lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0"
+            >
+                {TABS.map((t, i) => {
+                    const isActive = active === t.key;
+                    const hasError = errorMap[t.key];
+                    const isCompleted = completedMap[t.key] && !hasError;
+                    const Icon = t.icon;
+
+                    return (
+                        <button
+                            key={t.key}
+                            ref={isActive ? activeBtnRef : undefined}
+                            type="button"
+                            onClick={() => onSelect(t.key)}
+                            aria-current={isActive ? "step" : undefined}
                             className={cn(
-                                "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
+                                "group relative flex shrink-0 snap-start items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-all duration-150",
+                                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                                "lg:w-full lg:gap-3 lg:px-3 lg:py-2.5",
                                 isActive
-                                    ? "border-primary-foreground/30 bg-primary-foreground/10 text-primary-foreground"
+                                    ? "bg-muted/80 text-foreground shadow-[inset_0_0_0_1px_hsl(var(--border))] dark:bg-muted/60"
                                     : hasError
-                                      ? "border-rose-300 bg-rose-50 text-rose-600 dark:bg-rose-900/20"
-                                      : "border-muted bg-background text-muted-foreground group-hover:border-foreground/20",
+                                      ? "text-rose-600 hover:bg-rose-500/5 dark:text-rose-400"
+                                      : "text-muted-foreground hover:bg-muted/45 hover:text-foreground",
                             )}
                         >
-                            {hasError ? (
-                                <Info className="h-3.5 w-3.5" />
-                            ) : isActive ? (
-                                <Check className="h-3.5 w-3.5" />
-                            ) : (
-                                i + 1
+                            {isActive && (
+                                <span
+                                    aria-hidden="true"
+                                    className="hidden lg:absolute lg:bottom-2.5 lg:left-0 lg:top-2.5 lg:block lg:w-[3px] lg:rounded-r-full lg:bg-primary"
+                                />
                             )}
-                        </span>
 
-                        <span className="hidden min-w-0 flex-col lg:flex">
-                            <span className="truncate text-xs font-semibold">
-                                {t.label}
-                            </span>
                             <span
                                 className={cn(
-                                    "truncate text-[11px]",
-                                    isActive
-                                        ? "text-primary-foreground/70"
-                                        : "text-muted-foreground/80",
+                                    "relative flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-xs font-semibold transition-colors lg:h-8 lg:w-8",
+                                    hasError
+                                        ? "border-rose-300/80 bg-rose-50 text-rose-600 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-400"
+                                        : isActive
+                                          ? "border-primary/25 bg-primary text-primary-foreground shadow-sm"
+                                          : isCompleted
+                                            ? "border-emerald-300/70 bg-emerald-50 text-emerald-600 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-400"
+                                            : "border-border/70 bg-background text-muted-foreground group-hover:border-border group-hover:text-foreground",
                                 )}
                             >
-                                {t.description}
+                                {hasError ? (
+                                    <AlertCircle className="h-3.5 w-3.5" />
+                                ) : isCompleted && !isActive ? (
+                                    <Check className="h-3.5 w-3.5" />
+                                ) : (
+                                    <Icon className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
+                                )}
                             </span>
-                        </span>
 
-                        <span className="text-xs font-medium lg:hidden">
-                            {t.label}
-                        </span>
+                            <span className="flex min-w-0 flex-1 flex-col">
+                                <span className="flex items-center gap-1.5">
+                                    <span className="hidden text-[10px] font-semibold tabular-nums text-muted-foreground/70 lg:inline">
+                                        {String(i + 1).padStart(2, "0")}
+                                    </span>
+                                    <span
+                                        className={cn(
+                                            "whitespace-nowrap text-xs tracking-tight lg:truncate lg:text-[13px]",
+                                            isActive
+                                                ? "font-semibold text-foreground"
+                                                : "font-medium",
+                                        )}
+                                    >
+                                        {t.label}
+                                    </span>
+                                </span>
+                                <span className="hidden truncate text-[11px] leading-tight text-muted-foreground lg:block">
+                                    {t.description}
+                                </span>
+                            </span>
 
-                        {!isActive && (
-                            <ChevronRight className="ml-auto hidden h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 lg:block" />
-                        )}
-                        <Icon className="ml-auto h-4 w-4 shrink-0 opacity-60 lg:hidden" />
-                    </button>
-                );
-            })}
-        </nav>
+                            {hasError ? (
+                                <span
+                                    aria-label="Has errors"
+                                    className="h-2 w-2 shrink-0 rounded-full bg-rose-500 ring-4 ring-rose-500/15"
+                                />
+                            ) : (
+                                <ChevronRight
+                                    className={cn(
+                                        "hidden h-3.5 w-3.5 shrink-0 transition-all lg:block",
+                                        isActive
+                                            ? "translate-x-0 text-foreground/70 opacity-100"
+                                            : "-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-60",
+                                    )}
+                                />
+                            )}
+                        </button>
+                    );
+                })}
+            </nav>
+        </div>
     );
 }
 
@@ -429,7 +565,7 @@ export function GbvCaseForm({
         [setData],
     );
 
-    // ---- Error → tab mapping ----
+    // ---- Error & completion → tab mapping ----
     const errorMap = useMemo<Record<TabKey, boolean>>(() => {
         const keys = (obj: Record<string, unknown>) => Object.keys(obj);
         const has = (fields: string[]) =>
@@ -473,6 +609,33 @@ export function GbvCaseForm({
             ]),
         };
     }, [errors]);
+
+    const completedMap = useMemo<Record<TabKey, boolean>>(
+        () => ({
+            incident: Boolean(
+                data.survivor_id &&
+                data.incident_type_id &&
+                data.incident_date &&
+                data.description.trim(),
+            ),
+            location: Boolean(data.county_id),
+            response: Boolean(
+                (data.reported_to_police || data.medical_attention) &&
+                (!data.reported_to_police || data.police_station.trim()) &&
+                (!data.medical_attention || data.health_facility.trim()),
+            ),
+            workflow: Boolean(
+                data.case_status_id &&
+                data.priority_level_id &&
+                data.confidentiality_level_id,
+            ),
+            privacy: Boolean(
+                data.is_sensitive ||
+                (data.consent_obtained && data.consent_details.trim()),
+            ),
+        }),
+        [data],
+    );
 
     const submittedOnce = useRef(false);
     useEffect(() => {
@@ -564,7 +727,6 @@ export function GbvCaseForm({
         [lookups.confidentialityLevels],
     );
 
-    // ---- Survivor options (CustomReactSelect shape) ----
     const survivorSelectOptions = useMemo(
         () =>
             (lookups.survivors ?? []).map((s) => ({
@@ -574,30 +736,123 @@ export function GbvCaseForm({
         [lookups.survivors],
     );
 
+    const selectedSurvivorLabel =
+        survivorSelectOptions.find((s) => s.value === String(data.survivor_id))
+            ?.label ?? "";
+
+    const selectedIncidentLabel =
+        incidentTypeOptions.find(
+            (t) => String(t.id) === String(data.incident_type_id),
+        )?.name ?? "";
+
+    const selectedStatusLabel =
+        statusOptions.find((s) => String(s.id) === String(data.case_status_id))
+            ?.name ?? "";
+
+    const selectedPriorityLabel =
+        priorityOptions.find(
+            (p) => String(p.id) === String(data.priority_level_id),
+        )?.name ?? "";
+
+    const asideInspector = (
+        <div className="space-y-3 rounded-2xl border border-border/80 bg-card/95 p-3.5 shadow-[0_1px_2px_0_rgb(0_0_0_/_0.03)]">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                    Case summary
+                </span>
+                <div className="flex items-center gap-1">
+                    {data.is_sensitive && (
+                        <Badge
+                            variant="destructive"
+                            className="h-5 px-1.5 text-[10px]"
+                        >
+                            Sensitive
+                        </Badge>
+                    )}
+                    {selectedPriorityLabel && (
+                        <Badge
+                            variant="outline"
+                            className="h-5 px-1.5 text-[10px]"
+                        >
+                            {selectedPriorityLabel}
+                        </Badge>
+                    )}
+                </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+                <SummaryRow
+                    label="Survivor"
+                    value={
+                        selectedSurvivorLabel || (
+                            <span className="text-muted-foreground">
+                                Not selected
+                            </span>
+                        )
+                    }
+                />
+
+                <SummaryRow
+                    label="Incident"
+                    value={
+                        selectedIncidentLabel ? (
+                            <span>
+                                {selectedIncidentLabel}
+                                {data.incident_date && (
+                                    <span className="ml-1 font-normal tabular-nums text-muted-foreground">
+                                        ({data.incident_date})
+                                    </span>
+                                )}
+                            </span>
+                        ) : (
+                            <span className="text-muted-foreground">—</span>
+                        )
+                    }
+                />
+
+                <SummaryRow
+                    label="Status"
+                    value={
+                        selectedStatusLabel || (
+                            <span className="text-muted-foreground">—</span>
+                        )
+                    }
+                />
+            </div>
+
+            <div className="rounded-xl border border-border/60 bg-muted/35 p-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                <p className="flex items-start gap-1.5">
+                    <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-foreground/70" />
+                    <span>
+                        Sensitive cases restrict visibility to the primary
+                        officer and partner.
+                    </span>
+                </p>
+            </div>
+        </div>
+    );
+
     return (
         <form
             // Block implicit submit (Enter key). Only the explicit submit
             // button in FormFooter triggers a save.
             onSubmit={(e) => e.preventDefault()}
-            className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]"
+            className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[268px_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[288px_minmax(0,1fr)] xl:gap-8"
         >
-            <aside className="lg:sticky lg:top-4 lg:self-start">
-                <TabNav active={tab} onSelect={setTab} errorMap={errorMap} />
-                <div className="mt-4 hidden rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground lg:block">
-                    <p className="flex items-start gap-1.5">
-                        <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        <span>
-                            Sensitive cases restrict visibility to the primary
-                            officer and partner.
-                        </span>
-                    </p>
-                </div>
+            <aside className="flex w-full min-w-0 max-w-full flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
+                <TabNav
+                    active={tab}
+                    onSelect={setTab}
+                    errorMap={errorMap}
+                    completedMap={completedMap}
+                />
+                <div className="hidden min-w-0 lg:block">{asideInspector}</div>
             </aside>
 
-            <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex w-full min-w-0 max-w-full flex-col gap-5">
                 {/* INCIDENT */}
                 {tab === "incident" && (
-                    <FormCard>
+                    <FormCard columns={3}>
                         <div className="col-span-full">
                             <SectionHeader
                                 icon={FileText}
@@ -606,7 +861,7 @@ export function GbvCaseForm({
                             />
                         </div>
 
-                        <div className="sm:col-span-2">
+                        <div className="min-w-0 sm:col-span-2">
                             <Field
                                 label="Survivor"
                                 htmlFor="survivor_id"
@@ -618,32 +873,34 @@ export function GbvCaseForm({
                                         : "Search by name or code"
                                 }
                             >
-                                <CustomReactSelect
-                                    id="survivor_id"
-                                    value={
-                                        data.survivor_id === ""
-                                            ? ""
-                                            : String(data.survivor_id)
-                                    }
-                                    onChange={(v) =>
-                                        setData(
-                                            "survivor_id",
-                                            v === "" ? "" : Number(v),
-                                        )
-                                    }
-                                    options={survivorSelectOptions}
-                                    placeholder={
-                                        survivorSelectOptions.length
-                                            ? "Select survivor"
-                                            : "No survivors visible to you"
-                                    }
-                                    isDisabled={
-                                        processing ||
-                                        isEdit ||
-                                        survivorSelectOptions.length === 0
-                                    }
-                                    isClearable={false}
-                                />
+                                <div className="w-full min-w-0">
+                                    <CustomReactSelect
+                                        id="survivor_id"
+                                        value={
+                                            data.survivor_id === ""
+                                                ? ""
+                                                : String(data.survivor_id)
+                                        }
+                                        onChange={(v) =>
+                                            setData(
+                                                "survivor_id",
+                                                v === "" ? "" : Number(v),
+                                            )
+                                        }
+                                        options={survivorSelectOptions}
+                                        placeholder={
+                                            survivorSelectOptions.length
+                                                ? "Select survivor"
+                                                : "No survivors visible to you"
+                                        }
+                                        isDisabled={
+                                            processing ||
+                                            isEdit ||
+                                            survivorSelectOptions.length === 0
+                                        }
+                                        isClearable={false}
+                                    />
+                                </div>
                                 {survivorSelectOptions.length === 0 && (
                                     <Link
                                         href="/survivors/create"
@@ -734,6 +991,7 @@ export function GbvCaseForm({
                                 disabled={processing}
                                 aria-invalid={!!errors.description}
                                 placeholder="Narrative of what happened…"
+                                className="w-full"
                             />
                         </Field>
                     </FormCard>
@@ -741,7 +999,7 @@ export function GbvCaseForm({
 
                 {/* LOCATION */}
                 {tab === "location" && (
-                    <FormCard>
+                    <FormCard columns={3}>
                         <div className="col-span-full">
                             <SectionHeader
                                 icon={MapPin}
@@ -843,7 +1101,7 @@ export function GbvCaseForm({
                             label="Location description"
                             htmlFor="incident_location"
                             error={errors.incident_location}
-                            className="sm:col-span-2"
+                            className="xl:col-span-2"
                             optional
                         >
                             <Input
@@ -860,7 +1118,7 @@ export function GbvCaseForm({
 
                 {/* RESPONSE */}
                 {tab === "response" && (
-                    <FormCard>
+                    <FormCard columns={2}>
                         <div className="col-span-full">
                             <SectionHeader
                                 icon={ShieldAlert}
@@ -873,10 +1131,10 @@ export function GbvCaseForm({
                             <label
                                 htmlFor="reported_to_police"
                                 className={cn(
-                                    "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
+                                    "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors",
                                     data.reported_to_police
                                         ? "border-sky-300 bg-sky-50 dark:border-sky-900/50 dark:bg-sky-900/20"
-                                        : "border-border hover:bg-muted/50",
+                                        : "border-border/80 hover:bg-muted/40",
                                 )}
                             >
                                 <Checkbox
@@ -891,7 +1149,7 @@ export function GbvCaseForm({
                                     disabled={processing}
                                     className="mt-0.5"
                                 />
-                                <div className="text-sm">
+                                <div className="min-w-0 text-sm">
                                     <p className="font-medium text-foreground">
                                         Reported to police
                                     </p>
@@ -939,10 +1197,10 @@ export function GbvCaseForm({
                             <label
                                 htmlFor="medical_attention"
                                 className={cn(
-                                    "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
+                                    "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors",
                                     data.medical_attention
                                         ? "border-emerald-300 bg-emerald-50 dark:border-emerald-900/50 dark:bg-emerald-900/20"
-                                        : "border-border hover:bg-muted/50",
+                                        : "border-border/80 hover:bg-muted/40",
                                 )}
                             >
                                 <Checkbox
@@ -954,7 +1212,7 @@ export function GbvCaseForm({
                                     disabled={processing}
                                     className="mt-0.5"
                                 />
-                                <div className="text-sm">
+                                <div className="min-w-0 text-sm">
                                     <p className="font-medium text-foreground">
                                         Medical attention sought
                                     </p>
@@ -988,7 +1246,7 @@ export function GbvCaseForm({
 
                 {/* WORKFLOW */}
                 {tab === "workflow" && (
-                    <FormCard>
+                    <FormCard columns={2}>
                         <div className="col-span-full">
                             <SectionHeader
                                 icon={Check}
@@ -1073,7 +1331,7 @@ export function GbvCaseForm({
 
                 {/* PRIVACY */}
                 {tab === "privacy" && (
-                    <FormCard>
+                    <FormCard columns={2}>
                         <div className="col-span-full">
                             <SectionHeader
                                 icon={ShieldCheck}
@@ -1082,14 +1340,14 @@ export function GbvCaseForm({
                             />
                         </div>
 
-                        <div className="col-span-full grid gap-3 sm:grid-cols-2">
+                        <div className="col-span-full grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <label
                                 htmlFor="is_sensitive"
                                 className={cn(
-                                    "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
+                                    "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors",
                                     data.is_sensitive
                                         ? "border-rose-300 bg-rose-50 dark:border-rose-900/50 dark:bg-rose-900/20"
-                                        : "border-border hover:bg-muted/50",
+                                        : "border-border/80 hover:bg-muted/40",
                                 )}
                             >
                                 <Checkbox
@@ -1101,7 +1359,7 @@ export function GbvCaseForm({
                                     disabled={processing}
                                     className="mt-0.5"
                                 />
-                                <div className="text-sm">
+                                <div className="min-w-0 text-sm">
                                     <p className="font-medium text-foreground">
                                         Sensitive case
                                     </p>
@@ -1115,10 +1373,10 @@ export function GbvCaseForm({
                             <label
                                 htmlFor="consent_obtained"
                                 className={cn(
-                                    "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
+                                    "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors",
                                     data.consent_obtained
                                         ? "border-emerald-300 bg-emerald-50 dark:border-emerald-900/50 dark:bg-emerald-900/20"
-                                        : "border-border hover:bg-muted/50",
+                                        : "border-border/80 hover:bg-muted/40",
                                 )}
                             >
                                 <Checkbox
@@ -1130,7 +1388,7 @@ export function GbvCaseForm({
                                     disabled={processing}
                                     className="mt-0.5"
                                 />
-                                <div className="text-sm">
+                                <div className="min-w-0 text-sm">
                                     <p className="font-medium text-foreground">
                                         Consent obtained
                                     </p>
@@ -1157,11 +1415,14 @@ export function GbvCaseForm({
                                     disabled={processing}
                                     aria-invalid={!!errors.consent_details}
                                     placeholder="What the survivor agreed to, and when…"
+                                    className="w-full"
                                 />
                             </Field>
                         )}
                     </FormCard>
                 )}
+
+                <div className="min-w-0 lg:hidden">{asideInspector}</div>
 
                 {/* FOOTER */}
                 <FormFooter

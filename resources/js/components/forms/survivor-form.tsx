@@ -1,5 +1,6 @@
 import { useForm } from "@inertiajs/react";
 import {
+    AlertCircle,
     BadgeCheck,
     Check,
     ChevronRight,
@@ -14,6 +15,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,22 +27,19 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent } from "@/components/ui/card";
-
-import { cn } from "@/lib/utils";
-
-import { FormFooter } from "@/components/form-footer";
 
 import {
     subCountiesOf,
+    useAppData,
     villagesOf,
     wardsOf,
-    useAppData,
     type AgeRange,
     type IdType,
 } from "@/hooks/use-app-data";
+import { cn } from "@/lib/utils";
 
 import type { Survivor, SurvivorFormData } from "@/types";
+import { FormFooter } from "./components";
 
 // ---------- Props ----------
 
@@ -108,8 +107,6 @@ function defaultsFrom(survivor?: Survivor): SurvivorFormData {
         sub_county_id: survivor?.sub_county?.id ?? "",
         ward_id: survivor?.ward?.id ?? "",
         village_id: survivor?.village?.id ?? "",
-        // Free-text input only — cleared once a village_id is picked,
-        // used transiently by the server to find-or-create a village.
         village_name: "",
         landmark: survivor?.landmark ?? "",
         location_coordinates: survivor?.location_coordinates ?? null,
@@ -159,8 +156,8 @@ function SectionHeader({
     description?: string;
 }) {
     return (
-        <div className="flex items-start gap-3">
-            <div className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
+        <div className="flex items-start gap-3 border-b border-border/60 pb-4">
+            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
                 <Icon className="h-4 w-4" />
             </div>
             <div className="min-w-0">
@@ -200,7 +197,7 @@ function Field({
     const hintId = hint && !error ? `${htmlFor}-hint` : undefined;
 
     return (
-        <div className={cn("flex flex-col gap-1.5", className)}>
+        <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
             <div className="flex items-baseline justify-between gap-2">
                 <Label
                     htmlFor={htmlFor}
@@ -215,22 +212,22 @@ function Field({
                     )}
                 </Label>
                 {optional && (
-                    <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">
                         Optional
                     </span>
                 )}
             </div>
             <div
                 className={cn(
-                    "[&_[data-slot=input]]:h-10",
+                    "min-w-0 [&_[data-slot=input]]:h-9 [&_[data-slot=input]]:w-full",
                     error &&
-                        "[&_[data-slot=input]]:border-rose-400 [&_[data-slot=input]]:focus-visible:ring-rose-300",
+                        "[&_[data-slot=input]]:border-rose-400 [&_[data-slot=input]]:focus-visible:ring-rose-300 [&_[data-slot=textarea]]:border-rose-400",
                 )}
             >
                 {children}
             </div>
             {hint && !error && (
-                <p id={hintId} className="text-xs text-muted-foreground">
+                <p id={hintId} className="text-[11px] text-muted-foreground">
                     {hint}
                 </p>
             )}
@@ -238,10 +235,10 @@ function Field({
                 <p
                     id={errorId}
                     role="alert"
-                    className="flex items-center gap-1 text-xs font-medium text-rose-600"
+                    className="flex items-center gap-1 text-[11px] font-medium text-rose-600"
                 >
-                    <Info className="h-3 w-3" />
-                    {error}
+                    <Info className="h-3 w-3 shrink-0" />
+                    <span>{error}</span>
                 </p>
             )}
         </div>
@@ -260,11 +257,11 @@ function ReadonlyDisplay({
     badge?: React.ReactNode;
 }) {
     return (
-        <div className="flex h-10 items-center rounded-md border border-input bg-muted/40 px-3 text-sm">
+        <div className="flex h-9 w-full min-w-0 items-center rounded-lg border border-input/80 bg-muted/35 px-3 text-sm">
             {empty ? (
                 <span className="text-muted-foreground">—</span>
             ) : (
-                <span className="font-medium text-foreground">
+                <span className="truncate font-medium text-foreground">
                     {children}
                     {suffix && (
                         <span className="ml-1 text-muted-foreground">
@@ -273,7 +270,7 @@ function ReadonlyDisplay({
                     )}
                 </span>
             )}
-            {badge && <div className="ml-auto">{badge}</div>}
+            {badge && <div className="ml-auto shrink-0 pl-2">{badge}</div>}
         </div>
     );
 }
@@ -306,18 +303,29 @@ function LabelSelect({
             <SelectTrigger
                 id={id}
                 aria-invalid={invalid || undefined}
-                className={cn("h-10", invalid && "border-rose-400")}
+                className={cn(
+                    "h-9 w-full min-w-0 bg-background [&>span]:min-w-0 [&>span]:truncate",
+                    invalid && "border-rose-400",
+                )}
             >
                 <SelectValue placeholder={placeholder} />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent
+                position="popper"
+                sideOffset={6}
+                className="max-h-72 max-w-[calc(100vw-2rem)] space-y-1 p-1.5"
+            >
                 {options.length === 0 ? (
                     <div className="px-3 py-2 text-xs text-muted-foreground">
                         {emptyText}
                     </div>
                 ) : (
                     options.map((o) => (
-                        <SelectItem key={o.id} value={String(o.id)}>
+                        <SelectItem
+                            key={o.id}
+                            value={String(o.id)}
+                            className="rounded-lg py-2 leading-snug"
+                        >
                             {o.name}
                         </SelectItem>
                     ))
@@ -329,17 +337,55 @@ function LabelSelect({
 
 function FormCard({
     children,
+    columns = 3,
     className,
 }: {
     children: React.ReactNode;
+    columns?: 1 | 2 | 3;
     className?: string;
 }) {
+    const colClass =
+        columns === 1
+            ? "grid-cols-1"
+            : columns === 2
+              ? "grid-cols-1 sm:grid-cols-2"
+              : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3";
+
     return (
-        <Card className={cn("shadow-sm", className)}>
-            <CardContent className="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-3">
+        <Card
+            className={cn(
+                "w-full min-w-0 rounded-2xl border-border/80 shadow-[0_1px_2px_0_rgb(0_0_0_/_0.03)]",
+                className,
+            )}
+        >
+            <CardContent
+                className={cn(
+                    "grid w-full min-w-0 gap-4 p-4 sm:gap-5 sm:p-6",
+                    colClass,
+                )}
+            >
                 {children}
             </CardContent>
         </Card>
+    );
+}
+
+function SummaryRow({
+    label,
+    value,
+}: {
+    label: string;
+    value: React.ReactNode;
+}) {
+    return (
+        <div className="flex min-w-0 flex-col gap-0.5 rounded-xl border border-border/70 bg-muted/25 px-3 py-2">
+            <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                {label}
+            </span>
+            <span className="min-w-0 break-words text-xs font-medium text-foreground">
+                {value}
+            </span>
+        </div>
     );
 }
 
@@ -347,81 +393,168 @@ function TabNav({
     active,
     onSelect,
     errorMap,
+    completedMap,
 }: {
     active: TabKey;
     onSelect: (t: TabKey) => void;
     errorMap: Record<TabKey, boolean>;
+    completedMap: Record<TabKey, boolean>;
 }) {
-    return (
-        <nav
-            aria-label="Form sections"
-            className="flex gap-1 overflow-x-auto rounded-xl border bg-card p-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:p-2"
-        >
-            {TABS.map((t, i) => {
-                const isActive = active === t.key;
-                const hasError = errorMap[t.key];
-                const Icon = t.icon;
+    const navRef = useRef<HTMLElement>(null);
+    const activeBtnRef = useRef<HTMLButtonElement>(null);
 
-                return (
-                    <button
-                        key={t.key}
-                        type="button"
-                        onClick={() => onSelect(t.key)}
-                        aria-current={isActive ? "step" : undefined}
-                        className={cn(
-                            "group relative flex min-w-fit items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors lg:w-full",
-                            isActive
-                                ? "bg-primary text-primary-foreground shadow-sm"
-                                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                        )}
-                    >
-                        <span
+    const activeIndex = Math.max(
+        0,
+        TABS.findIndex((t) => t.key === active),
+    );
+    const activeTab = TABS[activeIndex];
+    const progressPercent = ((activeIndex + 1) / TABS.length) * 100;
+
+    useEffect(() => {
+        const nav = navRef.current;
+        const btn = activeBtnRef.current;
+        if (!nav || !btn || nav.scrollWidth <= nav.clientWidth) return;
+
+        const targetLeft =
+            btn.offsetLeft - (nav.clientWidth - btn.offsetWidth) / 2;
+        nav.scrollTo({
+            left: Math.max(0, targetLeft),
+            behavior: "smooth",
+        });
+    }, [active]);
+
+    return (
+        <div className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/80 bg-card/95 p-1.5 shadow-[0_1px_2px_0_rgb(0_0_0_/_0.03)] backdrop-blur-sm lg:overflow-visible lg:p-2">
+            {/* Compact mobile step header & progress bar */}
+            <div className="mb-1.5 flex min-w-0 items-center justify-between gap-2 px-2 pt-1 lg:hidden">
+                <div className="flex min-w-0 items-center gap-2">
+                    <span className="inline-flex h-5 shrink-0 items-center rounded-md bg-muted px-1.5 text-[11px] font-semibold tabular-nums text-foreground">
+                        {activeIndex + 1}/{TABS.length}
+                    </span>
+                    <span className="truncate text-[11px] text-muted-foreground">
+                        {activeTab.description}
+                    </span>
+                </div>
+                <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">
+                    {Math.round(progressPercent)}%
+                </span>
+            </div>
+
+            <div className="mx-2 mb-2 h-1 overflow-hidden rounded-full bg-muted lg:hidden">
+                <div
+                    className="h-full rounded-full bg-primary transition-all duration-300 ease-out"
+                    style={{ width: `${progressPercent}%` }}
+                />
+            </div>
+
+            {/* Desktop inspector header */}
+            <div className="hidden items-center justify-between px-2.5 pb-2 pt-1 lg:flex">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                    Sections
+                </span>
+                <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+                    {activeIndex + 1} of {TABS.length}
+                </span>
+            </div>
+
+            <nav
+                ref={navRef}
+                aria-label="Form sections"
+                className="relative flex w-0 min-w-full snap-x snap-mandatory gap-1 overflow-x-auto pb-0.5 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:w-full lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0"
+            >
+                {TABS.map((t, i) => {
+                    const isActive = active === t.key;
+                    const hasError = errorMap[t.key];
+                    const isCompleted = completedMap[t.key] && !hasError;
+                    const Icon = t.icon;
+
+                    return (
+                        <button
+                            key={t.key}
+                            ref={isActive ? activeBtnRef : undefined}
+                            type="button"
+                            onClick={() => onSelect(t.key)}
+                            aria-current={isActive ? "step" : undefined}
                             className={cn(
-                                "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
+                                "group relative flex shrink-0 snap-start items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-all duration-150",
+                                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                                "lg:w-full lg:gap-3 lg:px-3 lg:py-2.5",
                                 isActive
-                                    ? "border-primary-foreground/30 bg-primary-foreground/10 text-primary-foreground"
+                                    ? "bg-muted/80 text-foreground shadow-[inset_0_0_0_1px_hsl(var(--border))] dark:bg-muted/60"
                                     : hasError
-                                      ? "border-rose-300 bg-rose-50 text-rose-600 dark:bg-rose-900/20"
-                                      : "border-muted bg-background text-muted-foreground group-hover:border-foreground/20",
+                                      ? "text-rose-600 hover:bg-rose-500/5 dark:text-rose-400"
+                                      : "text-muted-foreground hover:bg-muted/45 hover:text-foreground",
                             )}
                         >
-                            {hasError ? (
-                                <Info className="h-3.5 w-3.5" />
-                            ) : isActive ? (
-                                <Check className="h-3.5 w-3.5" />
-                            ) : (
-                                i + 1
+                            {isActive && (
+                                <span
+                                    aria-hidden="true"
+                                    className="hidden lg:absolute lg:bottom-2.5 lg:left-0 lg:top-2.5 lg:block lg:w-[3px] lg:rounded-r-full lg:bg-primary"
+                                />
                             )}
-                        </span>
 
-                        <span className="hidden min-w-0 flex-col lg:flex">
-                            <span className="truncate text-xs font-semibold">
-                                {t.label}
-                            </span>
                             <span
                                 className={cn(
-                                    "truncate text-[11px]",
-                                    isActive
-                                        ? "text-primary-foreground/70"
-                                        : "text-muted-foreground/80",
+                                    "relative flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-xs font-semibold transition-colors lg:h-8 lg:w-8",
+                                    hasError
+                                        ? "border-rose-300/80 bg-rose-50 text-rose-600 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-400"
+                                        : isActive
+                                          ? "border-primary/25 bg-primary text-primary-foreground shadow-sm"
+                                          : isCompleted
+                                            ? "border-emerald-300/70 bg-emerald-50 text-emerald-600 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-400"
+                                            : "border-border/70 bg-background text-muted-foreground group-hover:border-border group-hover:text-foreground",
                                 )}
                             >
-                                {t.description}
+                                {hasError ? (
+                                    <AlertCircle className="h-3.5 w-3.5" />
+                                ) : isCompleted && !isActive ? (
+                                    <Check className="h-3.5 w-3.5" />
+                                ) : (
+                                    <Icon className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
+                                )}
                             </span>
-                        </span>
 
-                        <span className="text-xs font-medium lg:hidden">
-                            {t.label}
-                        </span>
+                            <span className="flex min-w-0 flex-1 flex-col">
+                                <span className="flex items-center gap-1.5">
+                                    <span className="hidden text-[10px] font-semibold tabular-nums text-muted-foreground/70 lg:inline">
+                                        {String(i + 1).padStart(2, "0")}
+                                    </span>
+                                    <span
+                                        className={cn(
+                                            "whitespace-nowrap text-xs tracking-tight lg:truncate lg:text-[13px]",
+                                            isActive
+                                                ? "font-semibold text-foreground"
+                                                : "font-medium",
+                                        )}
+                                    >
+                                        {t.label}
+                                    </span>
+                                </span>
+                                <span className="hidden truncate text-[11px] leading-tight text-muted-foreground lg:block">
+                                    {t.description}
+                                </span>
+                            </span>
 
-                        {!isActive && (
-                            <ChevronRight className="ml-auto hidden h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 lg:block" />
-                        )}
-                        <Icon className="ml-auto h-4 w-4 shrink-0 opacity-60 lg:hidden" />
-                    </button>
-                );
-            })}
-        </nav>
+                            {hasError ? (
+                                <span
+                                    aria-label="Has errors"
+                                    className="h-2 w-2 shrink-0 rounded-full bg-rose-500 ring-4 ring-rose-500/15"
+                                />
+                            ) : (
+                                <ChevronRight
+                                    className={cn(
+                                        "hidden h-3.5 w-3.5 shrink-0 transition-all lg:block",
+                                        isActive
+                                            ? "translate-x-0 text-foreground/70 opacity-100"
+                                            : "-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-60",
+                                    )}
+                                />
+                            )}
+                        </button>
+                    );
+                })}
+            </nav>
+        </div>
     );
 }
 
@@ -528,7 +661,7 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
     );
     const idTypeRequiresNumber = selectedIdType?.requires_number ?? false;
 
-    // ---- Error → tab mapping ----
+    // ---- Error & completion → tab mapping ----
     const errorMap = useMemo<Record<TabKey, boolean>>(() => {
         const keys = (obj: Record<string, unknown>) => Object.keys(obj);
         const has = (fields: string[]) =>
@@ -569,6 +702,24 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
         };
     }, [errors]);
 
+    const completedMap = useMemo<Record<TabKey, boolean>>(
+        () => ({
+            identity: Boolean(
+                (data.anonymous || data.full_name.trim()) &&
+                data.gender_option_id &&
+                data.dob,
+            ),
+            location: Boolean(data.county_id),
+            emergency: Boolean(
+                data.anonymous ||
+                (data.emergency_contact_name.trim() &&
+                    data.emergency_contact_phone.trim()),
+            ),
+            consent: Boolean(data.consent_given || data.anonymous),
+        }),
+        [data],
+    );
+
     const submittedOnce = useRef(false);
     useEffect(() => {
         if (!submittedOnce.current || processing) return;
@@ -593,12 +744,10 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
 
         const payload = { ...data, unique_code: "" };
 
-        // If the user picked a village from the list, let the id win.
         if (data.village_id) {
             payload.village_name = "";
         }
 
-        // Only submit ID number when the selected document type requires it.
         if (!idTypeRequiresNumber) payload.id_number = "";
 
         form.transform(() => payload);
@@ -658,37 +807,101 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
         ageRanges.find((r) => String(r.id) === String(data.age_range_id))
             ?.name ?? "";
 
+    const countyName =
+        counties.find((c) => String(c.id) === String(data.county_id))?.name ??
+        "";
+
+    const asideInspector = (
+        <div className="space-y-3 rounded-2xl border border-border/80 bg-card/95 p-3.5 shadow-[0_1px_2px_0_rgb(0_0_0_/_0.03)]">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                    Record summary
+                </span>
+                <Badge
+                    variant={data.anonymous ? "secondary" : "outline"}
+                    className="h-5 px-1.5 text-[10px]"
+                >
+                    {data.anonymous ? "Anonymous" : "Standard"}
+                </Badge>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+                <SummaryRow
+                    label="Survivor"
+                    value={
+                        data.anonymous ? (
+                            <span className="text-violet-700 dark:text-violet-300">
+                                Protected (Anonymous)
+                            </span>
+                        ) : data.full_name.trim() ? (
+                            data.full_name
+                        ) : (
+                            <span className="text-muted-foreground">
+                                Not entered
+                            </span>
+                        )
+                    }
+                />
+
+                <SummaryRow
+                    label="County"
+                    value={
+                        countyName || (
+                            <span className="text-muted-foreground">—</span>
+                        )
+                    }
+                />
+
+                <SummaryRow
+                    label="Consent"
+                    value={
+                        data.consent_given
+                            ? "Informed consent recorded"
+                            : "Pending consent"
+                    }
+                />
+            </div>
+
+            <div className="rounded-xl border border-border/60 bg-muted/35 p-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                <p className="flex items-start gap-1.5">
+                    <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-foreground/70" />
+                    <span>
+                        Sensitive fields stay private when{" "}
+                        <span className="font-medium text-foreground">
+                            Anonymous
+                        </span>{" "}
+                        is enabled.
+                    </span>
+                </p>
+            </div>
+        </div>
+    );
+
     return (
         <form
             // Block implicit submit (Enter key). Only the explicit submit
             // button in FormFooter triggers a save.
             onSubmit={(e) => e.preventDefault()}
-            className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]"
+            className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[268px_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[288px_minmax(0,1fr)] xl:gap-8"
         >
-            <aside className="lg:sticky lg:top-4 lg:self-start">
-                <TabNav active={tab} onSelect={setTab} errorMap={errorMap} />
-                <div className="mt-4 hidden rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground lg:block">
-                    <p className="flex items-start gap-1.5">
-                        <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        <span>
-                            Sensitive fields stay private when{" "}
-                            <span className="font-medium text-foreground">
-                                Anonymous
-                            </span>{" "}
-                            is enabled.
-                        </span>
-                    </p>
-                </div>
+            <aside className="flex w-full min-w-0 max-w-full flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
+                <TabNav
+                    active={tab}
+                    onSelect={setTab}
+                    errorMap={errorMap}
+                    completedMap={completedMap}
+                />
+                <div className="hidden min-w-0 lg:block">{asideInspector}</div>
             </aside>
 
-            <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex w-full min-w-0 max-w-full flex-col gap-5">
                 {/* IDENTITY */}
                 {tab === "identity" && (
-                    <div className="flex flex-col gap-4">
+                    <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
                         {data.anonymous && (
-                            <div className="flex items-start gap-3 rounded-xl border border-violet-200 bg-violet-50 p-3 text-sm text-violet-900 dark:border-violet-900/40 dark:bg-violet-900/20 dark:text-violet-200">
+                            <div className="flex items-start gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-3.5 text-sm text-violet-900 dark:border-violet-900/40 dark:bg-violet-900/20 dark:text-violet-200">
                                 <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-                                <div>
+                                <div className="min-w-0">
                                     <p className="font-medium">
                                         Anonymous mode is on
                                     </p>
@@ -700,7 +913,7 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
                             </div>
                         )}
 
-                        <FormCard>
+                        <FormCard columns={3}>
                             <div className="col-span-full">
                                 <SectionHeader
                                     icon={UserRound}
@@ -798,7 +1011,7 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
                             </Field>
                         </FormCard>
 
-                        <FormCard>
+                        <FormCard columns={2}>
                             <div className="col-span-full">
                                 <SectionHeader
                                     icon={Phone}
@@ -840,7 +1053,7 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
                             </Field>
                         </FormCard>
 
-                        <FormCard>
+                        <FormCard columns={2}>
                             <div className="col-span-full">
                                 <SectionHeader
                                     icon={FileBadge}
@@ -864,37 +1077,25 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
                                 />
                             </Field>
 
-                            <div
-                                className={cn(
-                                    "overflow-hidden transition-all duration-300",
-                                    idTypeRequiresNumber
-                                        ? "max-h-40 opacity-100"
-                                        : "max-h-0 opacity-0",
-                                )}
-                                aria-hidden={!idTypeRequiresNumber}
-                            >
-                                {idTypeRequiresNumber && (
-                                    <Field
-                                        label={`${selectedIdType?.name ?? "Document"} number`}
-                                        htmlFor="id_number"
-                                        error={errors.id_number}
-                                        hint="Required for this document type"
-                                    >
-                                        <Input
-                                            id="id_number"
-                                            value={data.id_number}
-                                            onChange={setStr("id_number")}
-                                            disabled={
-                                                processing || data.anonymous
-                                            }
-                                            aria-invalid={!!errors.id_number}
-                                        />
-                                    </Field>
-                                )}
-                            </div>
+                            {idTypeRequiresNumber && (
+                                <Field
+                                    label={`${selectedIdType?.name ?? "Document"} number`}
+                                    htmlFor="id_number"
+                                    error={errors.id_number}
+                                    hint="Required for this document type"
+                                >
+                                    <Input
+                                        id="id_number"
+                                        value={data.id_number}
+                                        onChange={setStr("id_number")}
+                                        disabled={processing || data.anonymous}
+                                        aria-invalid={!!errors.id_number}
+                                    />
+                                </Field>
+                            )}
                         </FormCard>
 
-                        <FormCard>
+                        <FormCard columns={2}>
                             <div className="col-span-full">
                                 <SectionHeader
                                     icon={ShieldCheck}
@@ -907,10 +1108,10 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
                                 <label
                                     htmlFor="is_pwd"
                                     className={cn(
-                                        "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
+                                        "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors",
                                         data.is_pwd
-                                            ? "border-primary/40 bg-primary/5"
-                                            : "border-border hover:bg-muted/50",
+                                            ? "border-primary/40 bg-primary/[0.04]"
+                                            : "border-border/80 hover:bg-muted/40",
                                     )}
                                 >
                                     <Checkbox
@@ -922,7 +1123,7 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
                                         disabled={processing}
                                         className="mt-0.5"
                                     />
-                                    <div className="text-sm">
+                                    <div className="min-w-0 text-sm">
                                         <p className="font-medium text-foreground">
                                             Person with disability
                                         </p>
@@ -981,7 +1182,7 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
 
                 {/* LOCATION */}
                 {tab === "location" && (
-                    <FormCard>
+                    <FormCard columns={3}>
                         <div className="col-span-full">
                             <SectionHeader
                                 icon={MapPin}
@@ -1065,7 +1266,7 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
                                     : "Not all villages are registered yet — type the name"
                             }
                         >
-                            <div className="flex flex-col gap-2">
+                            <div className="flex min-w-0 flex-col gap-2">
                                 {villageOptions.length > 0 && (
                                     <LabelSelect
                                         id="village_id"
@@ -1074,8 +1275,6 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
                                             setData((prev) => ({
                                                 ...prev,
                                                 village_id: v,
-                                                // Clear the free-text when the
-                                                // user picks from the list.
                                                 village_name: v
                                                     ? ""
                                                     : prev.village_name,
@@ -1107,7 +1306,7 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
                             label="Landmark"
                             htmlFor="landmark"
                             error={errors.landmark}
-                            className="sm:col-span-2"
+                            className="xl:col-span-2"
                             optional
                         >
                             <Input
@@ -1124,7 +1323,7 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
 
                 {/* EMERGENCY */}
                 {tab === "emergency" && (
-                    <FormCard>
+                    <FormCard columns={2}>
                         <div className="col-span-full">
                             <SectionHeader
                                 icon={Phone}
@@ -1189,7 +1388,7 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
 
                 {/* CONSENT */}
                 {tab === "consent" && (
-                    <FormCard>
+                    <FormCard columns={2}>
                         <div className="col-span-full">
                             <SectionHeader
                                 icon={ShieldCheck}
@@ -1198,14 +1397,14 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
                             />
                         </div>
 
-                        <div className="col-span-full grid gap-3 sm:grid-cols-2">
+                        <div className="col-span-full grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <label
                                 htmlFor="anonymous"
                                 className={cn(
-                                    "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
+                                    "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors",
                                     data.anonymous
                                         ? "border-violet-300 bg-violet-50 dark:border-violet-900/50 dark:bg-violet-900/20"
-                                        : "border-border hover:bg-muted/50",
+                                        : "border-border/80 hover:bg-muted/40",
                                 )}
                             >
                                 <Checkbox
@@ -1217,7 +1416,7 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
                                     disabled={processing}
                                     className="mt-0.5"
                                 />
-                                <div className="text-sm">
+                                <div className="min-w-0 text-sm">
                                     <p className="font-medium text-foreground">
                                         Anonymous
                                     </p>
@@ -1231,10 +1430,10 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
                             <label
                                 htmlFor="consent_given"
                                 className={cn(
-                                    "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
+                                    "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors",
                                     data.consent_given
                                         ? "border-emerald-300 bg-emerald-50 dark:border-emerald-900/50 dark:bg-emerald-900/20"
-                                        : "border-border hover:bg-muted/50",
+                                        : "border-border/80 hover:bg-muted/40",
                                 )}
                             >
                                 <Checkbox
@@ -1246,7 +1445,7 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
                                     disabled={processing}
                                     className="mt-0.5"
                                 />
-                                <div className="text-sm">
+                                <div className="min-w-0 text-sm">
                                     <p className="font-medium text-foreground">
                                         Informed consent given
                                     </p>
@@ -1280,10 +1479,13 @@ export function SurvivorForm({ survivor, mode, submitUrl }: SurvivorFormProps) {
                                     })
                                 }
                                 disabled={processing}
+                                className="w-full"
                             />
                         </Field>
                     </FormCard>
                 )}
+
+                <div className="min-w-0 lg:hidden">{asideInspector}</div>
 
                 {/* FOOTER */}
                 <FormFooter
